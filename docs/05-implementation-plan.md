@@ -1,0 +1,170 @@
+# 05 – תוכנית מימוש
+
+## כללים לכל שלב
+
+- משימה אחת = שלב אחד (או חלק מוגדר משלב). לא מתחילים שלב לפני שהקודם עומד בתנאי הסיום.
+- לפני שלב: לבדוק את ההחלטות החוסמות שלו ב-`07-open-decisions.md`. החלטה חוסמת ללא הכרעה → עוצרים ושואלים.
+- כל שלב מוסיף migration חדש (אם נדרש) ב-`src/infrastructure/local/sqlite/migrations/` ואינו עורך migrations קודמים.
+- כל שלב שומר על כללי השכבות (`.claude/rules/architecture.md`): לוגיקה ב-`domain`/`application`, SQL ב-`infrastructure/local/sqlite`, Tauri ב-`infrastructure/local/tauri`, React ב-`ui`.
+- כל שלב מסתיים ב: `npm run lint` (כולל כללי תלות) עובר, `npm test` עובר, `cargo test` עובר (אם שונה קוד Rust), תרחישי הקבלה של השלב עוברים ידנית, סיכום קבצים ובדיקות.
+- לא נבנים בשום שלב: API, Backend, התחברות, מסד בענן, סנכרון, `infrastructure/remote`.
+- הנתיבים כאן מתוכננים; המבנה המלא – `00-architecture.md` §3.
+
+תבנית קבצים לתחום `<x>` בכל שלב:
+
+```
+src/domain/<x>/                      ישויות, כללים טהורים, בדיקות
+src/ports/repositories/<X>Repository.ts
+src/application/<x>/                 use cases, בדיקות עם repositories בזיכרון
+src/infrastructure/local/sqlite/repositories/Sqlite<X>Repository.ts (+ בדיקות מול SQLite בסביבת node)
+src/ui/features/<x>/, src/ui/pages/
+```
+
+---
+
+## שלב 0 – תשתית
+
+**מטרה:** פרויקט Tauri 2 + React + TypeScript שרץ ב-Windows, עם מבנה השכבות, SQLite דרך `SqlExecutor`, migrations, `UnitOfWork`, מערכת שגיאות, לוגים, capabilities ומעטפת RTL. ללא ישויות עסקיות.
+
+**קבצים צפויים:**
+- `package.json`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js` (כולל `no-restricted-imports` לכל שכבה), `index.html` (`dir="rtl" lang="he"`)
+- `src/shared/` – `Result.ts`, `AppError.ts`, `ids.ts`, `time.ts`
+- `src/domain/` – ריק פרט ל-`index.ts` (נוצר כדי לאכוף את כללי התלות)
+- `src/ports/` – `UnitOfWork.ts`, `services/{FileService,ExternalApplicationService,BackupService,RestoreService,ExportService,DialogService,AppSettingsService,Clock,IdGenerator,Logger}.ts`, `RuntimeCapabilities.ts` (ממשקים בלבד)
+- `src/application/` – `UseCases.ts` (ממשק), `system/getSystemInfo.ts`
+- `src/infrastructure/local/sqlite/` – `SqlExecutor.ts` (ממשק), `connection.ts` (PRAGMA), `migrate.ts`, `SqliteUnitOfWork.ts`, `migrations/0001_init.sql` (`application_settings` בלבד), `testing/` (מימוש `SqlExecutor` לבדיקות node)
+- `src/infrastructure/local/tauri/` – `TauriSqlExecutor.ts`, `TauriAppSettingsService.ts`, `TauriLogger.ts`, `capabilities.ts`, `createLocalServices.ts`
+- `src/ui/` – `App.tsx`, `routes.tsx`, `ServicesProvider.tsx`, `layout/`, `i18n/he.ts`, `lib/errorMessages.ts`, `pages/About.tsx`
+- `src/main.tsx` – composition root
+- `src-tauri/` – `Cargo.toml`, `tauri.conf.json` (identifier `com.middatova.app`, productName `MiddaTova`, כותרת חלון "מידה טובה"), `src/lib.rs`, `src/main.rs`, `src/db.rs` – גשר SQLite: rusqlite `bundled`, חיבור יחיד, פקודות `db_execute` / `db_select` (D-40), plugins: log, dialog, opener, fs (scope מוגבל)
+
+**תלויות:** אין. החלטות: D-29, D-40 – הוכרעו.
+
+**בדיקות:**
+- migrations על מסד ריק (node, דרך `SqlExecutor` של בדיקות) מגיעים לגרסה 1; הרצה שנייה אינה משנה; `foreign_keys = 1`; מסד עם `user_version` גבוה נדחה.
+- `SqliteUnitOfWork`: חריגה בתוך `run` → rollback; שתי קריאות `run` מקבילות רצות בטור.
+- בדיקת אינטגרציה ב-Tauri (ידנית או אוטומטית): transaction עם כמה פקודות רץ על אותו חיבור ו-rollback עובד (אימות D-40).
+- `AppError` serializable; ESLint נכשל על import אסור (בדיקה עם קובץ דוגמה זמני או כלל מתועד).
+- React: המעטפת מוצגת עם `dir="rtl"`; פריטי התפריט בעברית; מסך אודות עם use cases מדומים.
+
+**תנאי סיום:** `npm run tauri dev` פותח חלון RTL בעברית; `app.db` נוצר ב-`%APPDATA%\com.middatova.app\data`; לוג נכתב; lint ובדיקות עוברים; אין ישויות עסקיות; אין import של `@tauri-apps/*` מחוץ ל-`infrastructure/local/tauri`.
+
+## שלב 1 – לקוחות, עונות, דגמים בסיסיים
+
+**מטרה:** לקוחה → עונה → דגם (מאפס, ללא מידות) נשמרים ומוצגים גם אחרי הפעלה מחדש. (= `prompts/02-first-vertical-slice.md`.)
+
+**קבצים צפויים:**
+- `migrations/0002_clients_seasons_models.sql` (כולל `model_types`, `model_categories` עם ערכים התחלתיים, ו-`models.archived_at`)
+- `src/domain/{clients,seasons,models,modelClassification}/`
+- `src/ports/repositories/{ClientRepository,SeasonRepository,ModelRepository,ModelTypeRepository,ModelCategoryRepository}.ts`
+- `src/application/{clients,seasons,models,modelClassification}/` – `createClient`, `updateClient`, `listClients`, `getClient`, `createSeason`, … `createModel`, `getModel`, `listModels`, `archiveModel`, `unarchiveModel`, `deleteModel`, ניהול סוגי דגם וקטגוריות
+- `src/infrastructure/local/sqlite/repositories/Sqlite{Client,Season,Model,ModelType,ModelCategory}Repository.ts`
+- `src/ui/features/{clients,seasons,models,settings}/`, `src/ui/pages/{Dashboard,Clients,ClientCard,Season,Models,ModelCard,Settings}.tsx` (בהגדרות – רשימות ערכים בלבד)
+
+**תלויות:** שלב 0. החלטות: D-25, D-28, D-23, D-07 – הוכרעו.
+
+**בדיקות:** use cases עם repositories בזיכרון (ולידציות, שגיאות); repositories מול SQLite (FK מורכב חוסם דגם עם עונה של לקוחה אחרת, UNIQUE שם עונה ללקוחה, מחיקת לקוחה עם עונות נחסמת, שם לקוחה כפול ללא תלות ברישיות נחסם, מספר דגם כפול בעונה נחסם, ארכיון ושחזור דגם, סוג דגם בשימוש אינו נמחק); ולידציית טפסים; AT-01, AT-02 (החלק הבסיסי).
+
+**תנאי סיום:** המסכים: רשימת לקוחות, כרטיס לקוחה, עונות, רשימת דגמים, כרטיס דגם – לשונית כללי בלבד, הגדרות – רשימות ערכים; הנתונים שורדים סגירה ופתיחה.
+
+## שלב 2 – מידות, סטים, מידות לדגם
+
+**מטרה:** טבלת מידות כללית, סטים של מידות, רשימת מידות עצמאית לכל דגם ומידת בסיס.
+
+**קבצים צפויים:** `0003_sizes.sql` (sizes, size_sets, size_set_items, model_sizes; הוספת `initial_size_set_id`, `base_size_id` ל-models); `src/domain/sizes/`, `SizeRepository`, use cases למידות, `SqliteSizeRepository`; מסך הגדרות – מידות וסטים; לשונית מידות; שלב "מידות" באשף.
+
+**תלויות:** שלב 1. החלטות: D-20, D-19 – הוכרעו. `base_size_id` מתווסף כ-nullable; דגמים שנוצרו בשלב 1 (נתוני פיתוח) נשארים עם NULL, ומשלב זה יצירת דגם מחייבת מידות ומידת בסיס (נאכף ב-use case).
+
+**בדיקות:** יצירת דגם מסט יוצרת מידות לפי סדר הסט; יצירה בבחירה ידנית של מידות ללא סט; יצירה ללא מידת בסיס נדחית – D-20; שינוי הסט אינו משנה דגם קיים; הוספה, השבתה, הפעלה מחדש, שינוי סדר; מידת בסיס חייבת להיות פעילה; לא ניתן להשבית מידת בסיס לפני החלפתה – D-20; UNIQUE `(model_id, size_id)`; AT-05. (שמירת תאי טבלת עבודה מוסתרים – D-19 – נבדקת בשלב 4, כשטבלת העבודה קיימת.)
+
+**תנאי סיום:** ניהול מידות מלא בדגם ובהגדרות.
+
+## שלב 3 – פרמטרים, מידת בסיס, חוקי דירוג
+
+**מטרה:** פרמטרים לדגם, ספריית פרמטרים, ערכי בסיס, שיטות וחוקים – הזנה ושמירה, ללא חישוב.
+
+**קבצים צפויים:** `0004_parameters_grading.sql`; `src/domain/parameters/`, `src/domain/grading/rules.ts` (ולידציות חוקים – BR-08d, טהור); `ParameterRepository`, `GradingRuleRepository` + מימושי SQLite; use cases; לשוניות פרמטרים, מידת בסיס, חוקי דירוג; ספריית פרמטרים בהגדרות.
+
+**תלויות:** שלב 2. החלטות: D-15, D-16.
+
+**בדיקות:** ולידציות domain (from לפני to, חפיפות, מעברים ידניים חסרים) ללא מסד; CRUD פרמטרים; אישור אות כפולה; בדיקת שלמות מחזירה רשימת חוסרים נכונה.
+
+**תנאי סיום:** כל נתוני הקלט לחישוב ניתנים להזנה ולבדיקה.
+
+## שלב 4 – מנוע חישוב וטבלת עבודה
+
+**מטרה:** מנוע דירוג טהור ב-TypeScript, חישוב טבלת עבודה, כללי דריסה, עריכה ידנית.
+
+**קבצים צפויים:** `src/domain/grading/engine.ts`, `src/domain/workingTable/overrideRules.ts` (+ בדיקות יחידה); `0005_working_table.sql`; `WorkingTableRepository` + `SqliteWorkingTableRepository`; `src/application/workingTable/{calculateWorkingTable,editCellValue,revertCellToComputed}.ts`; לשונית טבלת עבודה.
+
+**תלויות:** שלב 3. החלטות: D-15, D-16, D-26.
+
+**בדיקות:** כל בדיקות המנוע ב-`.claude/rules/testing.md` (Vitest, ללא מסד, בסביבת node ובסביבת דפדפן); כללי דריסה; שגיאה בפרמטר אחד אינה עוצרת אחרים; ה-use case רץ ב-UnitOfWork; AT-06 עד AT-13.
+
+**תנאי סיום:** ערכי הדוגמאות מהמקור מתקבלים; עריכה ידנית נשמרת בחישוב רגיל ונדרסת באיפוס.
+
+## שלב 5 – גרסאות ותיקונים
+
+**מטרה:** יצירת Snapshot, צפייה, שינוי סטטוס; סימון תיקונים אפורים / צהובים.
+
+**קבצים צפויים:** `0006_versions_corrections.sql` (כולל triggers); `src/domain/versions/buildSnapshot.ts`, `src/domain/corrections/`; `VersionRepository`, `CorrectionRepository` + מימושי SQLite; use cases `createVersion`, `changeVersionStatus`, `markCorrection`, `clearCorrection`; לשוניות גרסאות ותיקונים.
+
+**תלויות:** שלב 4. החלטות: D-04, D-05, D-14, D-27 (חוסמות); D-11, D-24 (רק אם הוכרעו כחלק מ-MVP).
+
+**בדיקות:** `buildSnapshot` טהור; מספור; העתקה מלאה; trigger חוסם עדכון; rollback בכשל; שינוי בדגם לא משנה גרסה; מחיקה קשה של פרמטר/מידה שבשימוש נחסמת; AT-14 עד AT-17.
+
+**תנאי סיום:** גרסה קפואה מוכחת בבדיקות; תיקונים מוצגים בלשונית ומועתקים לגרסה הבאה.
+
+## שלב 6 – דגמי אב ושכפולים
+
+**מטרה:** ספריית דגמי אב, יצירה מדגם אב, שמירה כדגם אב, גרסת דגם אב, שכפול דגם, גלריה לבחירה.
+
+**קבצים צפויים:** `0007_master_models.sql`; `src/domain/masterModels/`, `src/domain/models/copyStructure.ts` (העתקת פרמטרים, חוקים ומידות – טהור); `MasterModelRepository` + מימוש; use cases `createModelFromMaster`, `duplicateModel`, `saveModelAsMaster`, `createMasterVersionFromModel`; מסך ספריית דגמי אב, דיאלוג שמירה כדגם אב, אשף יצירה מלא, גלריית דגמים (מציין מקום לתמונות עד שלב 7).
+
+**תלויות:** שלבים 3–5. החלטות: D-17, D-18, D-30.
+
+**בדיקות:** העתקה מלאה בכל כיוון; עצמאות; מזהים חדשים; UnitOfWork; משפחת גרסאות דגם אב; AT-03, AT-04.
+
+**תנאי סיום:** שלושת מסלולי היצירה עובדים מהאשף.
+
+## שלב 7 – קבצים, Illustrator, תמונות, PDF
+
+**מטרה:** `FileReference`, תיקיית עבודה, תיקיית דגם, הוספת קבצים, פתיחת Illustrator ותיקייה דרך `ExternalApplicationService`, תמונת שער בגלריה.
+
+**קבצים צפויים:** `0008_file_references.sql` (file_references, model_files; `models.folder_file_reference_id`); `src/domain/files/` (`FileReference`, ולידציית `storageKey`, יצירת slug); `FileReferenceRepository` + מימוש; `src/infrastructure/local/tauri/{TauriFileService,TauriExternalApplicationService,TauriDialogService}.ts`; use cases `createModelFolder`, `attachFileToModel`, `openModelFile`, `relinkFile`; לשונית קבצים; הגדרות – תיקיית עבודה; אשף הפעלה ראשונה.
+
+**תלויות:** שלב 6. החלטות: D-09 (חוסמת), D-18, D-38.
+
+**בדיקות:** ולידציית `storageKey` (דוחה נתיב מוחלט, אות כונן, `\`, `..`); slug בטוח ל-Windows; use cases עם `FileService` מדומה; קובץ חסר → `FILE_NOT_FOUND`; כפתור Illustrator מוצג רק כש-capability זמינה; הקובץ בדיסק לא נמחק בהסרת קישור; AT-18.
+
+**תנאי סיום:** קובץ Illustrator נפתח מהתוכנה; תמונות שער מוצגות בגלריה; אין נתיב מוחלט בטבלה עסקית.
+
+## שלב 8 – תשלומים, דיווחי זמן, תיקי מוצר
+
+**מטרה:** חיובים, טיימר ודיווחי זמן, תיקי מוצר, Dashboard מלא.
+
+**קבצים צפויים:** `0009_payments_time_product_files.sql`; domain, ports (`PaymentRepository`, `TimeEntryRepository`, `ProductFileRepository`), use cases, מימושי SQLite; מסך תשלומים; לשוניות תשלומים, דיווחי זמן, תיק מוצר; חיווי טיימר; השלמת Dashboard.
+
+**תלויות:** שלב 1 (ניתן להקדים). החלטות: D-06, D-21, D-22.
+
+**בדיקות:** FK מורכבים לחיוב; שולם מחייב תאריך; טיימר פעיל יחיד (לפי D-21) ושרידות לאחר הפעלה מחדש; חישוב משך עם `Clock` מדומה; קישור דגם לתיק; AT-19.
+
+**תנאי סיום:** כל מסכי ה-MVP קיימים.
+
+## שלב 9 – גיבוי, שחזור, מתקין, בדיקות מסירה
+
+**מטרה:** גיבוי ושחזור מלאים, מתקין Windows, הרצת כל תרחישי הקבלה.
+
+**קבצים צפויים:** `0010_backup_history.sql`; `src/application/backup/` (use cases); `src/infrastructure/local/tauri/{TauriBackupService,TauriRestoreService}.ts`; פקודות Rust `create_backup`, `verify_backup`, `restore_backup`; מסך גיבוי ושחזור; גיבוי לפני migration; אשף הפעלה ראשונה – "שחזר מגיבוי"; הגדרות bundler; מסמך התקנה.
+
+**תלויות:** כל השלבים. החלטות: D-08 (חוסמת), D-13, D-10.
+
+**בדיקות:** use cases עם שירותים מדומים; בדיקות הגיבוי ב-`.claude/rules/testing.md`; שחזור עם `workspaceRoot` שונה; התקנה במכונה נקייה; AT-20 עד AT-22; מעבר מלא על `06-acceptance-tests.md`.
+
+**תנאי סיום:** מתקין עובד במחשב נקי; גיבוי ממחשב אחד משוחזר במחשב אחר; כל תרחישי הקבלה שאינם תלויים בהחלטה פתוחה עוברים.
+
+> הערה: אם השימוש בנתונים אמיתיים יתחיל לפני שלב 9, מומלץ להקדים את הגיבוי הידני של המסד – באישור בעלת המוצר.
+
+## עתיד – מחוץ לתוכנית (לא לממש)
+
+גרסת Web: הוספת `src/infrastructure/remote/http/` ו-`createRemoteServices()` ב-composition root, Backend ו-API נפרדים. תלוי ב-D-32 עד D-39 ו-D-41. לא נכלל בשלבים 0–9.

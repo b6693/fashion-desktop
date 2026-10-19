@@ -1,0 +1,78 @@
+# מערכת לניהול דגמים, טבלאות מידה ותיקי מוצר – גרסת Windows מקומית
+
+## תיאור המערכת
+
+תוכנת Windows מקומית למעצבת טכנית בתחום האופנה, עבור משתמשת אחת. התוכנה מרכזת את תהליך העבודה על דגמים:
+לקוחה → עונה → דגם → פרמטרים ומידת בסיס → חוקי דירוג → טבלת עבודה → גרסאות → תיקונים לאחר מדגם → תיק מוצר,
+לצד ניהול תשלומים, דיווחי זמן וקבצי עבודה (כולל פתיחת קובץ Illustrator מתוך התוכנה).
+
+האפיון המקורי נכתב עבור Airtable + Make. פרויקט זה מתאים אותו לתוכנה מקומית:
+
+| במקור | בתוכנה המקומית |
+|---|---|
+| Airtable Base | מסד SQLite מקומי |
+| Airtable Interfaces | מסכי React |
+| תרחישי Make | use cases ב-TypeScript המופעלים מכפתורים |
+| Attachments / קישורי Google Drive | מערכת קבצים מקומית; תיקיית עבודה שיכולה להיות מסונכרנת ל-Google Drive / OneDrive |
+| Google Sheets | ייצוא קובץ – פורמט טרם הוחלט (`docs/07-open-decisions.md`) |
+
+## סטטוס הפרויקט
+
+**שלב אפיון.** אין עדיין קוד, אין `package.json`, אין `src` ואין `src-tauri`.
+השלב הבא: בדיקת האפיון (`prompts/00-review-and-plan.md`) והכרעה בהחלטות הפתוחות החוסמות את שלבים 0–1.
+
+## טכנולוגיות
+
+- Tauri 2 (מארח Windows, צד Rust מינימלי)
+- React + TypeScript (ממשק ולוגיקה עסקית בשכבות נפרדות)
+- SQLite
+- יעד: Windows 10/11, התקנה מקומית, ללא שרת וללא חיבור אינטרנט נדרש
+- הארכיטקטורה מאפשרת בעתיד גרסת Web מול API (לא ממומש) – `docs/00-architecture.md` §15
+
+## מבנה התיקיות
+
+מצב נוכחי:
+
+```
+.
+├── CLAUDE.md                     הנחיות עבודה ל-Claude Code
+├── README.md
+├── .claude/rules/                כללים מחייבים לפי תחום
+│   ├── architecture.md
+│   ├── frontend.md
+│   ├── database.md
+│   └── testing.md
+├── docs/
+│   ├── source/                   מסמכי המקור (PDF) – לקריאה בלבד
+│   ├── 00-architecture.md
+│   ├── 01-product-and-mvp.md
+│   ├── 02-ui-spec.md
+│   ├── 03-data-model.md
+│   ├── 04-business-rules.md
+│   ├── 05-implementation-plan.md
+│   ├── 06-acceptance-tests.md
+│   └── 07-open-decisions.md
+└── prompts/
+    ├── 00-review-and-plan.md
+    ├── 01-bootstrap.md
+    └── 02-first-vertical-slice.md
+```
+
+מבנה מתוכנן לאחר שלב 0 (טרם נוצר): ראו `docs/00-architecture.md`, סעיף "מבנה קוד מתוכנן".
+
+## הוראות עבודה כלליות
+
+1. `CLAUDE.md` ו-`.claude/rules/` מחייבים בכל משימה.
+2. כל משימה מממשת שלב אחד בלבד מתוך `docs/05-implementation-plan.md`.
+3. שינוי ארכיטקטוני או שינוי במודל הנתונים – מעדכנים קודם את מסמכי האפיון.
+4. נושא פתוח (`docs/07-open-decisions.md`) מוכרע על ידי בעלת המוצר, ורק אז ממומש. ההחלטה נרשמת בשדה "החלטה סופית".
+5. `docs/source/` אינו נערך. אם האפיון המותאם סוטה ממנו, הסטייה מתועדת במסמך המותאם.
+6. כל שלב מסתיים כשהבדיקות האוטומטיות עוברות ותנאי הסיום של השלב מתקיימים.
+
+## סדר מומלץ להתחלת הפיתוח
+
+1. להריץ את `prompts/00-review-and-plan.md` – בדיקת עקביות המסמכים, ללא קוד.
+2. להכריע בהחלטות הפתוחות המסומנות כחוסמות לשלבים 0–1 (`docs/07-open-decisions.md`, טבלת עדיפויות).
+3. להריץ את `prompts/01-bootstrap.md` – שלב 0: תשתית Tauri + React + TypeScript + SQLite בלבד.
+4. להריץ את `prompts/02-first-vertical-slice.md` – שלב 1: לקוחה → עונה → דגם → שמירה → הצגה לאחר הפעלה מחדש.
+5. להמשיך לפי `docs/05-implementation-plan.md`, שלב אחד בכל משימה, ולבדוק כל שלב מול `docs/06-acceptance-tests.md`.
