@@ -224,3 +224,371 @@ h2 {
 .startup--error {
   color: var(--color-fail-text);
 }
+
+/* ---------- Stage 1: lists, forms, dialogs ---------- */
+
+a.button {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.button--secondary {
+  background: var(--color-surface);
+  color: var(--color-brand);
+  border: 1px solid var(--color-brand);
+}
+
+.button--ghost {
+  background: transparent;
+  color: var(--color-text);
+}
+
+.button--danger {
+  background: var(--color-fail-text);
+}
+
+.button--small {
+  padding-block: 0.2rem;
+  padding-inline: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-brand);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin-block: 0.75rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: flex-end;
+  margin-block-end: 1rem;
+}
+
+.filters .field {
+  min-inline-size: 11rem;
+}
+
+.checkbox {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding-block-end: 0.6rem;
+}
+
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.table th,
+.table td {
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+}
+
+.table th {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  margin-inline-start: 0.5rem;
+  padding-block: 0.05rem;
+  padding-inline: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-border);
+  font-size: 0.8rem;
+}
+
+.badge--status {
+  background: var(--color-notice-bg);
+}
+
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+  color: var(--color-muted);
+}
+
+.breadcrumbs li + li::before {
+  content: '›';
+  margin-inline-end: 0.4rem;
+}
+
+.empty {
+  padding: 1.25rem;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.empty p {
+  margin-block-start: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-block-end: 0.75rem;
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field input,
+.field select,
+.field textarea,
+.inline-add input {
+  padding-block: 0.4rem;
+  padding-inline: 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font: inherit;
+}
+
+.field [aria-invalid='true'] {
+  border-color: var(--color-fail-text);
+}
+
+.field-error,
+.form-error {
+  margin: 0;
+  color: var(--color-fail-text);
+  font-size: 0.9rem;
+}
+
+.field-hint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.form-actions,
+.dialog-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-block-start: 1rem;
+}
+
+.model-form {
+  max-inline-size: 32rem;
+}
+
+.lookup-select {
+  margin-block-end: 0.75rem;
+}
+
+.lookup-select .field {
+  margin-block-end: 0.25rem;
+}
+
+.inline-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin-block: 0.4rem;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(31 27 42 / 45%);
+  z-index: 10;
+}
+
+.dialog {
+  inline-size: min(34rem, 92vw);
+  max-block-size: 90vh;
+  overflow: auto;
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dialog-header h2 {
+  margin: 0;
+}
+
+.toast {
+  position: fixed;
+  inset-block-end: 1.25rem;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding-block: 0.6rem;
+  padding-inline: 1rem;
+  border-radius: var(--radius);
+  background: var(--color-ok-text);
+  color: #fff;
+  z-index: 20;
+}
+
+[dir='rtl'] .toast {
+  translate: 50% 0;
+}
+
+.toast .button--ghost {
+  color: inherit;
+}
+
+.stat-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 12rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.stat-value {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--color-brand);
+}
+
+.stat-label {
+  color: var(--color-muted);
+}
+
+.model-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.model-header h1 {
+  margin-block-end: 0.25rem;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-block: 1rem;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.tab {
+  padding-block: 0.45rem;
+  padding-inline: 0.8rem;
+  border: none;
+  border-block-end: 3px solid transparent;
+  background: none;
+  font: inherit;
+  color: var(--color-muted);
+}
+
+.tab:disabled {
+  opacity: 0.55;
+}
+
+.tab--active {
+  border-block-end-color: var(--color-brand);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1rem;
+}
+
+.panel {
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.panel h3 {
+  margin-block-start: 0;
+}
+
+.lookup-list {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.lookup-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.4rem;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.lookup-list__inactive .lookup-name {
+  color: var(--color-muted);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+}
+
+.pre-line {
+  white-space: pre-line;
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

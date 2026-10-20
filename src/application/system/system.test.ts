@@ -27,9 +27,9 @@ describe('recordAppLaunch', () => {
   it('starts at 1 and increments on every launch, keeping the first launch time', async () => {
     const { clock, useCases } = setup();
 
-    const first = await useCases.recordAppLaunch();
+    const first = await useCases.system.recordAppLaunch();
     clock.set('2026-10-20T08:00:00.000Z');
-    const second = await useCases.recordAppLaunch();
+    const second = await useCases.system.recordAppLaunch();
 
     expect(first).toEqual({
       ok: true,
@@ -48,14 +48,14 @@ describe('recordAppLaunch', () => {
     };
     const { useCases } = setup({ uow });
 
-    expect(await useCases.recordAppLaunch()).toEqual({ ok: false, error: { code: 'INTERNAL', message: 'disk full' } });
+    expect(await useCases.system.recordAppLaunch()).toEqual({ ok: false, error: { code: 'INTERNAL', message: 'disk full' } });
   });
 });
 
 describe('getSystemInfo', () => {
   it('returns app and database info', async () => {
     const { useCases } = setup();
-    const result = await useCases.getSystemInfo();
+    const result = await useCases.system.getSystemInfo();
     expect(result.ok && result.value.appName).toBe('MiddaTova');
     expect(result.ok && result.value.database.schemaVersion).toBe(1);
   });
@@ -64,9 +64,9 @@ describe('getSystemInfo', () => {
 describe('runHealthCheck', () => {
   it('passes on a healthy database and leaves no probe keys behind', async () => {
     const { uow, useCases } = setup();
-    await useCases.recordAppLaunch();
+    await useCases.system.recordAppLaunch();
 
-    const result = await useCases.runHealthCheck();
+    const result = await useCases.system.runHealthCheck();
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -85,7 +85,7 @@ describe('runHealthCheck', () => {
   it('fails the rollback check when writes survive a failed transaction', async () => {
     const { useCases } = setup({ uow: new InMemoryUnitOfWork({ ignoreRollback: true }) });
 
-    const result = await useCases.runHealthCheck();
+    const result = await useCases.system.runHealthCheck();
 
     expect(result.ok && result.value.allPassed).toBe(false);
     const rollback = result.ok ? result.value.checks.find((c) => c.id === 'transaction_rollback') : undefined;
@@ -97,7 +97,7 @@ describe('runHealthCheck', () => {
       diagnostics: fakeDiagnostics({ foreignKeysEnabled: false, journalMode: 'delete', schemaVersion: 0 }),
     });
 
-    const result = await useCases.runHealthCheck();
+    const result = await useCases.system.runHealthCheck();
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;

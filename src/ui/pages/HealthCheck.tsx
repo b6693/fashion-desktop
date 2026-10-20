@@ -76,7 +76,7 @@ const Report = ({ report }: { report: HealthCheckReport }) => (
 
 export const HealthCheckPage = () => {
   const useCases = useUseCases();
-  const load = useCallback(() => useCases.runHealthCheck(), [useCases]);
+  const load = useCallback(() => useCases.system.runHealthCheck(), [useCases]);
   const { state, reload } = useAsyncResult(load);
 
   return (

@@ -7,3 +7,10 @@ export const formatDateTime = (iso: string): string => {
   if (Number.isNaN(date.getTime())) return iso;
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
+
+/** YYYY-MM-DD (a calendar date, no time zone) → dd/MM/yyyy. */
+export const formatDate = (isoDate: string | null): string => {
+  if (isoDate === null) return '';
+  const [year, month, day] = isoDate.split('-');
+  return year && month && day ? `${day}/${month}/${year}` : isoDate;
+};

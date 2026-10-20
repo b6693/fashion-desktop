@@ -7,20 +7,33 @@ import { NO_CAPABILITIES } from '../../ports/RuntimeCapabilities';
 import { ServicesProvider } from '../ServicesProvider';
 import { appRoutes } from '../routes';
 
-const unexpected = (name: string) => () => Promise.reject(new Error(`${name} was not mocked`));
+export type UseCaseOverrides = { [K in keyof UseCases]?: Partial<UseCases[K]> };
 
-export const mockUseCases = (overrides: Partial<UseCases> = {}): UseCases => ({
-  getSystemInfo: vi.fn(unexpected('getSystemInfo')),
-  recordAppLaunch: vi.fn(unexpected('recordAppLaunch')),
-  runHealthCheck: vi.fn(unexpected('runHealthCheck')),
-  ...overrides,
+/** A use case group where every method that is not overridden fails loudly when called. */
+const group = <T extends object>(name: string, overrides: Partial<T> = {}): T =>
+  new Proxy(overrides, {
+    get: (target, prop) =>
+      prop in target
+        ? (target as Record<string | symbol, unknown>)[prop]
+        : vi.fn(() => Promise.reject(new Error(`${name}.${String(prop)} was not mocked`))),
+  }) as T;
+
+export const mockUseCases = (overrides: UseCaseOverrides = {}): UseCases => ({
+  system: group('system', overrides.system),
+  clients: group('clients', overrides.clients),
+  seasons: group('seasons', overrides.seasons),
+  models: group('models', overrides.models),
+  modelTypes: group('modelTypes', overrides.modelTypes),
+  modelCategories: group('modelCategories', overrides.modelCategories),
+  dashboard: group('dashboard', overrides.dashboard),
 });
 
 export const renderApp = (path: string, useCases: UseCases = mockUseCases()) => {
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
-  return render(
+  const view = render(
     <ServicesProvider services={{ useCases, capabilities: NO_CAPABILITIES }}>
       <RouterProvider router={router} />
     </ServicesProvider>,
   );
+  return { ...view, router };
 };

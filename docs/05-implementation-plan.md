@@ -58,10 +58,10 @@ src/ui/features/<x>/, src/ui/pages/
 
 **קבצים צפויים:**
 - `migrations/0002_clients_seasons_models.sql` (כולל `model_types`, `model_categories` עם ערכים התחלתיים, ו-`models.archived_at`)
-- `src/domain/{clients,seasons,models,modelClassification}/`
-- `src/ports/repositories/{ClientRepository,SeasonRepository,ModelRepository,ModelTypeRepository,ModelCategoryRepository}.ts`
-- `src/application/{clients,seasons,models,modelClassification}/` – `createClient`, `updateClient`, `listClients`, `getClient`, `createSeason`, … `createModel`, `getModel`, `listModels`, `archiveModel`, `unarchiveModel`, `deleteModel`, ניהול סוגי דגם וקטגוריות
-- `src/infrastructure/local/sqlite/repositories/Sqlite{Client,Season,Model,ModelType,ModelCategory}Repository.ts`
+- `src/domain/{common,clients,seasons,models,lookups}/`
+- `src/ports/repositories/{ClientRepository,SeasonRepository,ModelRepository,LookupRepository}.ts` (`ModelTypeRepository` / `ModelCategoryRepository` = `LookupRepository`)
+- `src/application/{clients,seasons,models,lookups,dashboard}/` – `createClient`, `updateClient`, `listClients`, `getClient`, `createSeason`, … `createModel`, `getModel`, `listModels`, `archiveModel`, `unarchiveModel`, `deleteModel`, ניהול סוגי דגם וקטגוריות
+- `src/infrastructure/local/sqlite/repositories/Sqlite{Client,Season,Model,Lookup}Repository.ts`
 - `src/ui/features/{clients,seasons,models,settings}/`, `src/ui/pages/{Dashboard,Clients,ClientCard,Season,Models,ModelCard,Settings}.tsx` (בהגדרות – רשימות ערכים בלבד)
 
 **תלויות:** שלב 0. החלטות: D-25, D-28, D-23, D-07 – הוכרעו.

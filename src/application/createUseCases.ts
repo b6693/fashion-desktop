@@ -4,6 +4,11 @@ import type { DatabaseDiagnostics } from '../ports/services/DatabaseDiagnostics'
 import type { IdGenerator } from '../ports/services/IdGenerator';
 import type { Logger } from '../ports/services/Logger';
 import type { UseCases } from './UseCases';
+import { makeClientUseCases } from './clients/clientUseCases';
+import { makeDashboardUseCases } from './dashboard/dashboardUseCases';
+import { makeLookupUseCases } from './lookups/lookupUseCases';
+import { makeModelUseCases } from './models/modelUseCases';
+import { makeSeasonUseCases } from './seasons/seasonUseCases';
 import { makeGetSystemInfo, type AppInfo } from './system/getSystemInfo';
 import { makeRecordAppLaunch } from './system/recordAppLaunch';
 import { makeRunHealthCheck } from './system/runHealthCheck';
@@ -18,7 +23,15 @@ export interface UseCaseDeps {
 }
 
 export const createUseCases = (deps: UseCaseDeps): UseCases => ({
-  getSystemInfo: makeGetSystemInfo(deps),
-  recordAppLaunch: makeRecordAppLaunch(deps),
-  runHealthCheck: makeRunHealthCheck(deps),
+  system: {
+    getSystemInfo: makeGetSystemInfo(deps),
+    recordAppLaunch: makeRecordAppLaunch(deps),
+    runHealthCheck: makeRunHealthCheck(deps),
+  },
+  clients: makeClientUseCases(deps),
+  seasons: makeSeasonUseCases(deps),
+  models: makeModelUseCases(deps),
+  modelTypes: makeLookupUseCases(deps, 'modelTypes'),
+  modelCategories: makeLookupUseCases(deps, 'modelCategories'),
+  dashboard: makeDashboardUseCases(deps),
 });

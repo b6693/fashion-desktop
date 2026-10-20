@@ -3,7 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import indexHtml from '../../index.html?raw';
 import { he } from './i18n/he';
-import { renderApp } from './testing/renderApp';
+import { ok } from '../shared/Result';
+import { mockUseCases, renderApp } from './testing/renderApp';
+
+const withDashboard = () =>
+  mockUseCases({ dashboard: { getSummary: async () => ok({ activeClientCount: 0, openModelCount: 0 }) } });
 
 describe('application shell', () => {
   it('declares RTL Hebrew on the document root', () => {
@@ -11,7 +15,7 @@ describe('application shell', () => {
   });
 
   it('shows the main menu in Hebrew per docs/02-ui-spec.md §0', () => {
-    renderApp('/');
+    renderApp('/', withDashboard());
     const nav = screen.getByRole('navigation', { name: he.nav.label });
 
     for (const label of [
@@ -30,11 +34,11 @@ describe('application shell', () => {
   });
 
   it('shows a placeholder for business screens that are not built yet', async () => {
-    renderApp('/');
+    renderApp('/', withDashboard());
 
-    await userEvent.click(screen.getByRole('link', { name: he.nav.clients }));
+    await userEvent.click(screen.getByRole('link', { name: he.nav.payments }));
 
-    expect(screen.getByRole('heading', { level: 1, name: he.nav.clients })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: he.nav.payments })).toBeInTheDocument();
     expect(screen.getByText(he.comingSoon.message)).toBeInTheDocument();
   });
 });

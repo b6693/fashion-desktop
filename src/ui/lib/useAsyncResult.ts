@@ -1,31 +1,36 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AppError } from '../../shared/AppError';
-import type { Result } from '../../shared/Result';
+import { toAppError, type AppError } from '../../shared/AppError';
+import { err, type Result } from '../../shared/Result';
 
 export type AsyncState<T> =
   | { readonly status: 'loading' }
   | { readonly status: 'error'; readonly error: AppError }
   | { readonly status: 'success'; readonly value: T };
 
-/** Runs a use case on mount and on `reload`; exposes loading / error / success. */
+const toState = <T>(result: Result<T>): AsyncState<T> =>
+  result.ok ? { status: 'success', value: result.value } : { status: 'error', error: result.error };
+
+/** Use cases return Results; an unexpected rejection still ends in the error state, never unhandled. */
+const settle = <T>(load: () => Promise<Result<T>>): Promise<Result<T>> => load().catch((cause: unknown) => err(toAppError(cause)));
+
+/** Runs a use case on mount, when `load` changes and on `reload`; exposes loading / error / success. */
 export const useAsyncResult = <T>(load: () => Promise<Result<T>>) => {
   const [state, setState] = useState<AsyncState<T>>({ status: 'loading' });
 
-  const run = useCallback(async () => {
+  const reload = useCallback(async () => {
     setState({ status: 'loading' });
-    const result = await load();
-    setState(result.ok ? { status: 'success', value: result.value } : { status: 'error', error: result.error });
+    setState(toState(await settle(load)));
   }, [load]);
 
   useEffect(() => {
     let active = true;
-    load().then((result) => {
-      if (active) setState(result.ok ? { status: 'success', value: result.value } : { status: 'error', error: result.error });
+    void settle(load).then((result) => {
+      if (active) setState(toState(result));
     });
     return () => {
       active = false;
     };
   }, [load]);
 
-  return { state, reload: run };
+  return { state, reload };
 };

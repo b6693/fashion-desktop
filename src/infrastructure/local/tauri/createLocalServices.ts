@@ -39,7 +39,7 @@ export const createLocalServices = async (): Promise<AppServices> => {
       logger,
       appInfo,
     });
-    await useCases.recordAppLaunch();
+    await useCases.system.recordAppLaunch();
 
     return { useCases, capabilities: localCapabilities };
   } catch (cause) {

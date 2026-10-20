@@ -6,7 +6,7 @@ import { useUseCases } from '../ServicesProvider';
 
 export const AboutPage = () => {
   const useCases = useUseCases();
-  const load = useCallback(() => useCases.getSystemInfo(), [useCases]);
+  const load = useCallback(() => useCases.system.getSystemInfo(), [useCases]);
   const { state, reload } = useAsyncResult(load);
 
   return (

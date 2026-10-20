@@ -36,7 +36,7 @@ const report = (overrides: Partial<HealthCheckReport> = {}): HealthCheckReport =
 
 describe('HealthCheck page (temporary)', () => {
   it('shows a loading state, then the passed checks and the launch counter', async () => {
-    renderApp('/system/health', mockUseCases({ runHealthCheck: vi.fn(async () => ok(report())) }));
+    renderApp('/system/health', mockUseCases({ system: { runHealthCheck: vi.fn(async () => ok(report())) } }));
 
     expect(screen.getByRole('button', { name: he.healthCheck.running })).toBeDisabled();
     expect(await screen.findByText(he.healthCheck.allPassed)).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe('HealthCheck page (temporary)', () => {
 
   it('reports failed checks in text, not only by colour', async () => {
     const failing = report({ allPassed: false, checks: [{ id: 'transaction_rollback', passed: false, detail: '2/2' }] });
-    renderApp('/system/health', mockUseCases({ runHealthCheck: vi.fn(async () => ok(failing)) }));
+    renderApp('/system/health', mockUseCases({ system: { runHealthCheck: vi.fn(async () => ok(failing)) } }));
 
     expect(await screen.findByText(he.healthCheck.someFailed)).toBeInTheDocument();
     const row = screen.getByText(he.healthCheck.checks.transaction_rollback).closest('li');
@@ -60,7 +60,7 @@ describe('HealthCheck page (temporary)', () => {
       .fn()
       .mockResolvedValueOnce(err(appError('DB_ERROR', 'disk I/O error')))
       .mockResolvedValueOnce(ok(report()));
-    renderApp('/system/health', mockUseCases({ runHealthCheck }));
+    renderApp('/system/health', mockUseCases({ system: { runHealthCheck } }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(he.errors.DB_ERROR);
     await userEvent.click(screen.getByRole('button', { name: he.app.retry }));
@@ -73,7 +73,7 @@ describe('HealthCheck page (temporary)', () => {
 describe('About page', () => {
   it('shows the application and schema versions', async () => {
     const info: SystemInfo = { appName: 'MiddaTova', appVersion: '0.1.0', database };
-    renderApp('/system/about', mockUseCases({ getSystemInfo: vi.fn(async () => ok(info)) }));
+    renderApp('/system/about', mockUseCases({ system: { getSystemInfo: vi.fn(async () => ok(info)) } }));
 
     await waitFor(() => expect(screen.getByText('0.1.0')).toBeInTheDocument());
     expect(screen.getByText(he.about.schemaVersion)).toBeInTheDocument();

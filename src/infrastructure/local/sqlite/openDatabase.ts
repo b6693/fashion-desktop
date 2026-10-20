@@ -5,6 +5,10 @@ import type { SqlExecutor } from './SqlExecutor';
 import { SqliteApplicationSettingsRepository } from './SqliteApplicationSettingsRepository';
 import { SqliteDatabaseDiagnostics } from './SqliteDatabaseDiagnostics';
 import { SqliteUnitOfWork } from './SqliteUnitOfWork';
+import { SqliteClientRepository } from './repositories/SqliteClientRepository';
+import { SqliteLookupRepository } from './repositories/SqliteLookupRepository';
+import { SqliteModelRepository } from './repositories/SqliteModelRepository';
+import { SqliteSeasonRepository } from './repositories/SqliteSeasonRepository';
 import { configureConnection } from './connection';
 import { withErrorMapping } from './errors';
 import { runMigrations, type MigrationOutcome } from './migrate';
@@ -15,6 +19,11 @@ import { MIGRATIONS, type Migration } from './migrations';
 
 export const createRepositories = (executor: SqlExecutor): Repositories => ({
   applicationSettings: new SqliteApplicationSettingsRepository(executor),
+  clients: new SqliteClientRepository(executor),
+  seasons: new SqliteSeasonRepository(executor),
+  models: new SqliteModelRepository(executor),
+  modelTypes: new SqliteLookupRepository(executor, 'modelTypes'),
+  modelCategories: new SqliteLookupRepository(executor, 'modelCategories'),
 });
 
 export interface OpenedDatabase {

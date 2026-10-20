@@ -56,7 +56,7 @@ describe('SQLite infrastructure (node:sqlite, temporary file)', () => {
 
       const reopened = await openDatabase(db.open(), { databaseLocation: db.path, logger: testLogger });
 
-      expect(reopened.migration).toEqual({ fromVersion: 1, toVersion: 1 });
+      expect(reopened.migration).toEqual({ fromVersion: 2, toVersion: 2 });
       expect((await reopened.uow.run((r) => r.applicationSettings.get('persist.check')))?.value).toBe('kept');
     });
 
@@ -64,11 +64,11 @@ describe('SQLite infrastructure (node:sqlite, temporary file)', () => {
       const deps = { clock: new FakeClock(), ids: new SequentialIds(), logger: silentLogger, appInfo: { name: 'MiddaTova', version: '0.1.0' } };
       const first = db.open();
       const run1 = await openDatabase(first, { databaseLocation: db.path, logger: testLogger });
-      await createUseCases({ ...deps, uow: run1.uow, diagnostics: run1.diagnostics }).recordAppLaunch();
+      await createUseCases({ ...deps, uow: run1.uow, diagnostics: run1.diagnostics }).system.recordAppLaunch();
       first.close();
 
       const run2 = await openDatabase(db.open(), { databaseLocation: db.path, logger: testLogger });
-      const second = await createUseCases({ ...deps, uow: run2.uow, diagnostics: run2.diagnostics }).recordAppLaunch();
+      const second = await createUseCases({ ...deps, uow: run2.uow, diagnostics: run2.diagnostics }).system.recordAppLaunch();
 
       expect(second.ok && second.value.launchCount).toBe(2);
     });
@@ -130,12 +130,12 @@ describe('SQLite infrastructure (node:sqlite, temporary file)', () => {
         appInfo: { name: 'MiddaTova', version: '0.1.0' },
       });
 
-      const result = await useCases.runHealthCheck();
+      const result = await useCases.system.runHealthCheck();
 
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       expect(result.value.checks.filter((c) => !c.passed)).toEqual([]);
-      expect(result.value.database).toMatchObject({ schemaVersion: 1, foreignKeysEnabled: true, journalMode: 'wal' });
+      expect(result.value.database).toMatchObject({ schemaVersion: 2, foreignKeysEnabled: true, journalMode: 'wal' });
     });
 
     it('passes when two checks run concurrently (React StrictMode runs effects twice in dev)', async () => {
@@ -149,7 +149,7 @@ describe('SQLite infrastructure (node:sqlite, temporary file)', () => {
         appInfo: { name: 'MiddaTova', version: '0.1.0' },
       });
 
-      const [first, second] = await Promise.all([useCases.runHealthCheck(), useCases.runHealthCheck()]);
+      const [first, second] = await Promise.all([useCases.system.runHealthCheck(), useCases.system.runHealthCheck()]);
 
       for (const result of [first, second]) {
         expect(result.ok && result.value.checks.filter((c) => !c.passed)).toEqual([]);

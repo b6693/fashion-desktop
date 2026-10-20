@@ -23,7 +23,7 @@
 
 ## דרישות פיתוח
 
-- Node.js 22 / 24 LTS (נבדק גם על 25, עם אזהרות engine)
+- Node.js 24 LTS (נבדק על 24.20.0)
 - Rust stable (`x86_64-pc-windows-msvc`) דרך rustup
 - Visual Studio Build Tools – "Desktop development with C++" (MSVC + Windows SDK)
 - Microsoft Edge WebView2 Runtime

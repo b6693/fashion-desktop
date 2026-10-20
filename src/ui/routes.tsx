@@ -2,15 +2,37 @@ import type { RouteObject } from 'react-router-dom';
 import { he } from './i18n/he';
 import { AppLayout } from './layout/AppLayout';
 import { AboutPage } from './pages/About';
+import { ClientCardPage } from './pages/ClientCard';
+import { ClientsPage } from './pages/Clients';
 import { ComingSoonPage } from './pages/ComingSoon';
+import { DashboardPage } from './pages/Dashboard';
 import { HealthCheckPage } from './pages/HealthCheck';
+import { ModelCardPage } from './pages/ModelCard';
+import { ModelsPage } from './pages/Models';
+import { NewModelPage } from './pages/NewModel';
+import { SeasonPage } from './pages/Season';
+import { SettingsPage } from './pages/Settings';
 
 // All routes in one place (.claude/rules/frontend.md). Navigate with `routes.x()`, never with literal paths.
+// Routes carry ids only – never file paths or local data.
+
+const withQuery = (path: string, query: Readonly<Record<string, string | undefined>> = {}): string => {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) if (value) params.set(key, value);
+  const text = params.toString();
+  return text ? `${path}?${text}` : path;
+};
+
+const id = (value: string) => encodeURIComponent(value);
 
 export const routes = {
   dashboard: () => '/',
-  clients: () => '/clients',
-  models: () => '/models',
+  clients: (query: { new?: '1' } = {}) => withQuery('/clients', query),
+  clientCard: (clientId: string) => `/clients/${id(clientId)}`,
+  season: (seasonId: string) => `/seasons/${id(seasonId)}`,
+  models: (query: { clientId?: string; seasonId?: string } = {}) => withQuery('/models', query),
+  newModel: (query: { clientId?: string; seasonId?: string } = {}) => withQuery('/models/new', query),
+  modelCard: (modelId: string) => `/models/${id(modelId)}`,
   masterModels: () => '/master-models',
   payments: () => '/payments',
   settings: () => '/settings',
@@ -24,7 +46,7 @@ export interface NavItem {
   readonly label: string;
 }
 
-/** Main menu per docs/02-ui-spec.md §0. Business screens are placeholders until their stage. */
+/** Main menu per docs/02-ui-spec.md §0. */
 export const mainNav: readonly NavItem[] = [
   { path: routes.dashboard(), label: he.nav.dashboard },
   { path: routes.clients(), label: he.nav.clients },
@@ -40,17 +62,25 @@ export const systemNav: readonly NavItem[] = [
   { path: routes.about(), label: he.nav.about },
 ];
 
-const comingSoon = (path: string, title: string): RouteObject => ({ path, element: <ComingSoonPage title={title} /> });
-
 export const appRoutes: RouteObject[] = [
   {
     element: <AppLayout />,
     children: [
-      { index: true, element: <ComingSoonPage title={he.nav.dashboard} /> },
-      ...mainNav.slice(1).map((item) => comingSoon(item.path, item.label)),
+      { index: true, element: <DashboardPage /> },
+      { path: '/clients', element: <ClientsPage /> },
+      { path: '/clients/:clientId', element: <ClientCardPage /> },
+      { path: '/seasons/:seasonId', element: <SeasonPage /> },
+      { path: '/models', element: <ModelsPage /> },
+      { path: '/models/new', element: <NewModelPage /> },
+      { path: '/models/:modelId', element: <ModelCardPage /> },
+      { path: routes.settings(), element: <SettingsPage /> },
+      // Not built yet – later stages.
+      { path: routes.masterModels(), element: <ComingSoonPage title={he.nav.masterModels} /> },
+      { path: routes.payments(), element: <ComingSoonPage title={he.nav.payments} /> },
+      { path: routes.backup(), element: <ComingSoonPage title={he.nav.backup} /> },
       { path: routes.healthCheck(), element: <HealthCheckPage /> },
       { path: routes.about(), element: <AboutPage /> },
-      { path: '*', element: <ComingSoonPage title={he.nav.dashboard} /> },
+      { path: '*', element: <DashboardPage /> },
     ],
   },
 ];

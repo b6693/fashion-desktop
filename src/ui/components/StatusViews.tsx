@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { AppError } from '../../shared/AppError';
 import { he } from '../i18n/he';
 import { errorMessage } from '../lib/errorMessages';
@@ -9,9 +10,9 @@ export const LoadingView = () => (
 );
 
 /** Error state that stays until the user retries (.claude/rules/frontend.md). */
-export const ErrorView = ({ error, onRetry }: { error: AppError; onRetry?: () => void }) => (
+export const ErrorView = ({ error, onRetry, message }: { error: AppError; onRetry?: () => void; message?: string }) => (
   <div className="status status--error" role="alert">
-    <p>{errorMessage(error)}</p>
+    <p>{message ?? errorMessage(error)}</p>
     <p className="status-reference">
       {he.app.errorReference} <bdi dir="ltr">{error.code}</bdi>
     </p>
@@ -22,3 +23,19 @@ export const ErrorView = ({ error, onRetry }: { error: AppError; onRetry?: () =>
     )}
   </div>
 );
+
+/** Empty state with a suggested action. */
+export const EmptyView = ({ message, children }: { message: string; children?: ReactNode }) => (
+  <div className="empty">
+    <p>{message}</p>
+    {children}
+  </div>
+);
+
+/** Inline error for a failed action (stays until the next attempt). */
+export const ActionError = ({ error }: { error: AppError | null }) =>
+  error === null ? null : (
+    <p className="form-error" role="alert">
+      {errorMessage(error)}
+    </p>
+  );
