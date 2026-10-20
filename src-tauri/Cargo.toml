@@ -1,0 +1,24 @@
+[package]
+name = "midda-tova"
+version = "0.1.0"
+description = "מידה טובה – local model and size-grading manager"
+edition = "2021"
+
+[lib]
+# The `_lib` suffix avoids a name clash with the binary on Windows (Tauri convention).
+name = "midda_tova_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.7.3", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.4", features = [] }
+tauri-plugin-log = "=2.10.1"
+rusqlite = { version = "=0.40.2", features = ["bundled"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+thiserror = "=2.0.21"
+
+[dev-dependencies]
+tempfile = "=3.27.0"

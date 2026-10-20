@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+*.log
+
+# Tauri / Rust build output
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Local databases must never be committed
+*.db
+*.db-wal
+*.db-shm
+
+.vscode/*
+!.vscode/extensions.json
+.DS_Store

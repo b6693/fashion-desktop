@@ -88,7 +88,7 @@ canCopyIntoWorkspace, canBackupLocally, canRestoreLocally, canExportFile
 
 **sqlite** – כל ה-SQL במערכת (פרט לחריג ב-§5.3):
 - repositories, UnitOfWork מקומי, migrations runner, קובצי migration.
-- ניגש לדרייבר רק דרך ממשק `SqlExecutor` (`execute`, `select`, `transaction`) המוגדר בתיקייה זו. לכן התיקייה אינה מייבאת `@tauri-apps/*`, וניתן לבדוק אותה בסביבת node עם דרייבר SQLite אחר.
+- ניגש לדרייבר רק דרך ממשק `SqlExecutor` (`execute`, `select`, `executeBatch` – להרצת קובץ migration עם כמה פקודות) המוגדר בתיקייה זו. transactions מנוהלים ב-`SqliteUnitOfWork` (§5.1), לא בממשק ה-executor. לכן התיקייה אינה מייבאת `@tauri-apps/*`, וניתן לבדוק אותה בסביבת node עם דרייבר SQLite אחר.
 
 **tauri** – כל ה-imports מ-`@tauri-apps/*`:
 - `TauriSqlExecutor` – מממש `SqlExecutor` מעל גשר ה-SQLite (D-40).
@@ -100,7 +100,7 @@ canCopyIntoWorkspace, canBackupLocally, canRestoreLocally, canExportFile
 - React בלבד. מקבל `UseCases` ו-`RuntimeCapabilities` מ-`ServicesProvider`.
 - ניווט מרכזי ב-`src/ui/routes.tsx`.
 - פעולות מקומיות מוצגות לפי capabilities (למשל "פתח ב-Illustrator").
-- ספריות מומלצות (בחירה סופית בשלב 0): React Router, TanStack Query (cache מעל use cases), react-hook-form + zod.
+- ספריות: React Router (משלב 0). מומלצות לשלב 1 ואילך, מותקנות רק כשנדרשות: TanStack Query (cache מעל use cases), react-hook-form + zod.
 
 ### 3.6 composition root
 
@@ -135,7 +135,8 @@ render(<ServicesProvider value={services}><App/></ServicesProvider>)
 ### 5.1 גישה מ-TypeScript
 
 - ה-repositories (TypeScript) שולחים SQL דרך `SqlExecutor`. המימוש המקומי (`TauriSqlExecutor`) מעביר את הפקודות ל-Rust.
-- מנגנון הגשר (הוכרע D-40): גשר Rust דק משלנו – rusqlite (`bundled`), חיבור יחיד, פקודות Tauri גנריות `db_execute` / `db_select` שאינן מכילות SQL עסקי. לא משתמשים ב-`tauri-plugin-sql`.
+- מנגנון הגשר (הוכרע D-40): גשר Rust דק משלנו – rusqlite (`bundled`), חיבור יחיד, פקודות Tauri גנריות `db_execute` / `db_select` / `db_execute_batch` שאינן מכילות SQL עסקי. לא משתמשים ב-`tauri-plugin-sql`.
+- בדיקות node של שכבת sqlite משתמשות ב-`node:sqlite` המובנה ב-Node (`testing/NodeSqlExecutor.ts`) – ללא דרייבר native נוסף.
 - **Transactions:** `UnitOfWork` מקומי מחזיק נעילה אסינכרונית (mutex) ב-TypeScript, שולח `BEGIN IMMEDIATE`, מריץ את ה-work, ושולח `COMMIT` או `ROLLBACK`. הנעילה מבטיחה שפקודות אחרות לא ייכנסו ל-transaction פתוח. החיבור היחיד בגשר מבטיח שכל פקודות ה-transaction רצות על אותו חיבור; שלב 0 כולל בדיקת אינטגרציה שמאמתת זאת ואת ה-rollback.
 
 ### 5.2 חיבור ו-migrations
@@ -150,7 +151,7 @@ render(<ServicesProvider value={services}><App/></ServicesProvider>)
 
 ## 6. Rust (src-tauri) – תפקיד מינימלי
 
-- הרכבת האפליקציה, הגדרות חלון, plugins: dialog, opener, fs (מוגבל ל-scope של תיקיית העבודה והגיבויים), log.
+- הרכבת האפליקציה, הגדרות חלון, plugins: log (משלב 0); dialog, opener, fs (מוגבל ל-scope של תיקיית העבודה והגיבויים) – מתווספים בשלב שבו נדרשים.
 - גשר SQLite גנרי: rusqlite `bundled`, חיבור יחיד, `db_execute` / `db_select` (D-40).
 - פקודות `create_backup`, `verify_backup`, `restore_backup` (צריכות גישה ישירה לקובץ המסד ולסגירת החיבור).
 - אין לוגיקה עסקית ואין SQL עסקי. כל פקודה נקראת רק מ-`src/infrastructure/local/tauri/`.

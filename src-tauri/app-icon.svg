@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Temporary placeholder icon (stage 0): a measuring tape. Replace before delivery. -->
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="#3d2c5e"/>
+  <rect x="160" y="420" width="704" height="184" rx="28" fill="#f2c94c"/>
+  <g stroke="#3d2c5e" stroke-width="18" stroke-linecap="round">
+    <line x1="232" y1="420" x2="232" y2="530"/>
+    <line x1="312" y1="420" x2="312" y2="490"/>
+    <line x1="392" y1="420" x2="392" y2="530"/>
+    <line x1="472" y1="420" x2="472" y2="490"/>
+    <line x1="552" y1="420" x2="552" y2="530"/>
+    <line x1="632" y1="420" x2="632" y2="490"/>
+    <line x1="712" y1="420" x2="712" y2="530"/>
+    <line x1="792" y1="420" x2="792" y2="490"/>
+  </g>
+</svg>

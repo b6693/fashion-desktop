@@ -38,7 +38,7 @@ src-tauri/               מארח Tauri: plugins ופקודות תשתית בל�
 | `ports` | `domain`, `shared` | `application`, `infrastructure`, `ui`, React, `@tauri-apps/*` |
 | `application` | `domain`, `ports`, `shared` | `infrastructure`, `ui`, React, `@tauri-apps/*`, ספריות SQLite |
 | `infrastructure/local/sqlite` | `domain`, `ports`, `application` (טיפוסי UnitOfWork), `shared` | `ui`, React, `@tauri-apps/*` |
-| `infrastructure/local/tauri` | `@tauri-apps/*`, `ports`, `shared`, `infrastructure/local/sqlite` (ממשק `SqlExecutor`) | `ui`, React |
+| `infrastructure/local/tauri` | `@tauri-apps/*`, `ports`, `shared`, `infrastructure/local/sqlite`, `application` (רק `createLocalServices` – הרכבת `UseCases`) | `ui`, React |
 | `ui` | `application`, `ports` (טיפוסים ו-capabilities בלבד), `domain` (טיפוסים ופונקציות תצוגה טהורות), `shared`, React | `infrastructure`, `@tauri-apps/*`, SQL |
 | `main.tsx` | הכול | – |
 

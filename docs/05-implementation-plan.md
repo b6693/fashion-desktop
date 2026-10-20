@@ -30,13 +30,14 @@ src/ui/features/<x>/, src/ui/pages/
 - `package.json`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js` (כולל `no-restricted-imports` לכל שכבה), `index.html` (`dir="rtl" lang="he"`)
 - `src/shared/` – `Result.ts`, `AppError.ts`, `ids.ts`, `time.ts`
 - `src/domain/` – ריק פרט ל-`index.ts` (נוצר כדי לאכוף את כללי התלות)
-- `src/ports/` – `UnitOfWork.ts`, `services/{FileService,ExternalApplicationService,BackupService,RestoreService,ExportService,DialogService,AppSettingsService,Clock,IdGenerator,Logger}.ts`, `RuntimeCapabilities.ts` (ממשקים בלבד)
-- `src/application/` – `UseCases.ts` (ממשק), `system/getSystemInfo.ts`
-- `src/infrastructure/local/sqlite/` – `SqlExecutor.ts` (ממשק), `connection.ts` (PRAGMA), `migrate.ts`, `SqliteUnitOfWork.ts`, `migrations/0001_init.sql` (`application_settings` בלבד), `testing/` (מימוש `SqlExecutor` לבדיקות node)
-- `src/infrastructure/local/tauri/` – `TauriSqlExecutor.ts`, `TauriAppSettingsService.ts`, `TauriLogger.ts`, `capabilities.ts`, `createLocalServices.ts`
-- `src/ui/` – `App.tsx`, `routes.tsx`, `ServicesProvider.tsx`, `layout/`, `i18n/he.ts`, `lib/errorMessages.ts`, `pages/About.tsx`
+- `src/ports/` – `UnitOfWork.ts`, `repositories/ApplicationSettingsRepository.ts`, `services/{FileService,ExternalApplicationService,BackupService,RestoreService,ExportService,DialogService,AppSettingsService,Clock,IdGenerator,Logger,DatabaseDiagnostics}.ts`, `RuntimeCapabilities.ts` (ממשקים בלבד)
+- `src/application/` – `UseCases.ts` (ממשק), `system/{getSystemInfo,recordAppLaunch,runHealthCheck}.ts`
+- `src/infrastructure/local/sqlite/` – `SqlExecutor.ts` (ממשק: `execute`, `select`, `executeBatch`), `connection.ts` (PRAGMA), `migrate.ts`, `SqliteUnitOfWork.ts`, `SqliteApplicationSettingsRepository.ts`, `SqliteDatabaseDiagnostics.ts`, `migrations/0001_init.sql` (`application_settings` בלבד), `testing/NodeSqlExecutor.ts` (מימוש לבדיקות node מעל `node:sqlite` המובנה ב-Node)
+- `src/infrastructure/local/tauri/` – `TauriSqlExecutor.ts`, `TauriLogger.ts`, `capabilities.ts`, `createLocalServices.ts`
+- `src/ui/` – `App.tsx`, `routes.tsx`, `ServicesProvider.tsx`, `layout/`, `i18n/he.ts`, `lib/errorMessages.ts`, `pages/About.tsx`, `pages/HealthCheck.tsx` (מסך בדיקת תקינות **זמני**: מצב המסד, מונה הפעלות להוכחת שמירה, בדיקת commit / rollback)
 - `src/main.tsx` – composition root
-- `src-tauri/` – `Cargo.toml`, `tauri.conf.json` (identifier `com.middatova.app`, productName `MiddaTova`, כותרת חלון "מידה טובה"), `src/lib.rs`, `src/main.rs`, `src/db.rs` – גשר SQLite: rusqlite `bundled`, חיבור יחיד, פקודות `db_execute` / `db_select` (D-40), plugins: log, dialog, opener, fs (scope מוגבל)
+- `src-tauri/` – `Cargo.toml`, `tauri.conf.json` (identifier `com.middatova.app`, productName `MiddaTova`, כותרת חלון "מידה טובה"), `src/lib.rs`, `src/main.rs`, `src/db.rs` – גשר SQLite: rusqlite `bundled`, חיבור יחיד, פקודות `db_execute` / `db_select` / `db_execute_batch` (D-40), plugin: log בלבד. plugins dialog / opener / fs מתווספים בשלב שבו נדרשים (7 / 9).
+- הגדרות מכשיר (`device-settings.json`: `workspaceRoot`, `backupDir`) – נדחות לשלב 7; בשלב 0 `AppSettingsService` הוא ממשק בלבד. הגדרות ניידות (`application_settings`) נגישות ל-use cases דרך `ApplicationSettingsRepository` בתוך `UnitOfWork`.
 
 **תלויות:** אין. החלטות: D-29, D-40 – הוכרעו.
 
@@ -47,7 +48,9 @@ src/ui/features/<x>/, src/ui/pages/
 - `AppError` serializable; ESLint נכשל על import אסור (בדיקה עם קובץ דוגמה זמני או כלל מתועד).
 - React: המעטפת מוצגת עם `dir="rtl"`; פריטי התפריט בעברית; מסך אודות עם use cases מדומים.
 
-**תנאי סיום:** `npm run tauri dev` פותח חלון RTL בעברית; `app.db` נוצר ב-`%APPDATA%\com.middatova.app\data`; לוג נכתב; lint ובדיקות עוברים; אין ישויות עסקיות; אין import של `@tauri-apps/*` מחוץ ל-`infrastructure/local/tauri`.
+- שמירה: כתיבת הגדרה, סגירת החיבור ופתיחה מחדש של אותו קובץ – הערך נשמר (node); מונה ההפעלות במסך בדיקת התקינות עולה לאחר סגירה ופתיחה של התוכנה (ידני).
+
+**תנאי סיום:** `npm run tauri dev` פותח חלון RTL בעברית; `app.db` נוצר ב-`%APPDATA%\com.middatova.app\data`; לוג נכתב; מסך בדיקת התקינות תקין ובדיקת rollback עוברת; lint, typecheck, בדיקות, `npm run build` ו-`cargo test` עוברים; אין ישויות עסקיות; אין import של `@tauri-apps/*` מחוץ ל-`infrastructure/local/tauri`.
 
 ## שלב 1 – לקוחות, עונות, דגמים בסיסיים
 

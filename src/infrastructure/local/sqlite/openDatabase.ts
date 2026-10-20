@@ -1,0 +1,47 @@
+import type { Logger } from '../../../ports/services/Logger';
+import type { Repositories } from '../../../ports/UnitOfWork';
+import { SerialQueue } from './SerialQueue';
+import type { SqlExecutor } from './SqlExecutor';
+import { SqliteApplicationSettingsRepository } from './SqliteApplicationSettingsRepository';
+import { SqliteDatabaseDiagnostics } from './SqliteDatabaseDiagnostics';
+import { SqliteUnitOfWork } from './SqliteUnitOfWork';
+import { configureConnection } from './connection';
+import { withErrorMapping } from './errors';
+import { runMigrations, type MigrationOutcome } from './migrate';
+import { MIGRATIONS, type Migration } from './migrations';
+
+// Shared startup sequence for production (Tauri bridge) and node tests (node:sqlite):
+// error mapping → PRAGMAs → migrations → UnitOfWork + diagnostics.
+
+export const createRepositories = (executor: SqlExecutor): Repositories => ({
+  applicationSettings: new SqliteApplicationSettingsRepository(executor),
+});
+
+export interface OpenedDatabase {
+  readonly uow: SqliteUnitOfWork;
+  readonly diagnostics: SqliteDatabaseDiagnostics;
+  readonly migration: MigrationOutcome;
+}
+
+export const openDatabase = async (
+  rawExecutor: SqlExecutor,
+  options: { readonly databaseLocation: string; readonly logger: Logger; readonly migrations?: readonly Migration[] },
+): Promise<OpenedDatabase> => {
+  const executor = withErrorMapping(rawExecutor);
+  const queue = new SerialQueue();
+  const migrations = options.migrations ?? MIGRATIONS;
+
+  const migration = await queue.exclusive(async () => {
+    await configureConnection(executor);
+    return runMigrations(executor, migrations, options.logger);
+  });
+
+  return {
+    uow: new SqliteUnitOfWork(executor, queue, createRepositories),
+    diagnostics: new SqliteDatabaseDiagnostics(executor, queue, {
+      databaseLocation: options.databaseLocation,
+      latestKnownSchemaVersion: migrations.length,
+    }),
+    migration,
+  };
+};

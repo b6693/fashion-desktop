@@ -18,8 +18,30 @@
 
 ## סטטוס הפרויקט
 
-**שלב אפיון.** אין עדיין קוד, אין `package.json`, אין `src` ואין `src-tauri`.
-השלב הבא: בדיקת האפיון (`prompts/00-review-and-plan.md`) והכרעה בהחלטות הפתוחות החוסמות את שלבים 0–1.
+**שלב 0 – תשתית.** Tauri 2 + React + TypeScript + SQLite (גשר Rust, D-40), migrations, מבנה שכבות, מעטפת RTL ומסך בדיקת תקינות זמני. אין עדיין ישויות עסקיות.
+השלב הבא: שלב 1 (`prompts/02-first-vertical-slice.md`).
+
+## דרישות פיתוח
+
+- Node.js 22 / 24 LTS (נבדק גם על 25, עם אזהרות engine)
+- Rust stable (`x86_64-pc-windows-msvc`) דרך rustup
+- Visual Studio Build Tools – "Desktop development with C++" (MSVC + Windows SDK)
+- Microsoft Edge WebView2 Runtime
+
+## פקודות
+
+```
+npm install                                        התקנת תלויות
+npm run tauri dev                                  הרצת התוכנה
+npm run lint                                       ESLint, כולל כללי השכבות
+npm run typecheck                                  בדיקת טיפוסים
+npm test                                           Vitest (node + jsdom)
+npm run build                                      בניית ה-frontend
+cargo test --manifest-path src-tauri/Cargo.toml    בדיקות גשר ה-SQLite
+npm run tauri build -- --no-bundle                 בניית release ללא מתקין
+```
+
+מסד הנתונים: `%APPDATA%\com.middatova.app\data\app.db`. לוגים: `%LOCALAPPDATA%\com.middatova.app\logs`.
 
 ## טכנולוגיות
 
@@ -58,7 +80,7 @@
     └── 02-first-vertical-slice.md
 ```
 
-מבנה מתוכנן לאחר שלב 0 (טרם נוצר): ראו `docs/00-architecture.md`, סעיף "מבנה קוד מתוכנן".
+קוד: `src/` (שכבות לפי `docs/00-architecture.md` §3) ו-`src-tauri/` (מארח Tauri וגשר SQLite).
 
 ## הוראות עבודה כלליות
 
