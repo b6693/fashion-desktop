@@ -1,15 +1,27 @@
+import { useState } from 'react';
 import { LookupManager } from '../features/lookups/LookupManager';
+import { SizeSetsManager } from '../features/sizes/SizeSetsManager';
+import { SizesManager } from '../features/sizes/SizesManager';
 import { he } from '../i18n/he';
 
-/** Settings (docs/02-ui-spec.md §11). Stage 1: value lists only (D-25). */
-export const SettingsPage = () => (
-  <section>
-    <h1>{he.settings.title}</h1>
-    <h2>{he.lookups.title}</h2>
-    <div className="panels">
-      <LookupManager kind="modelTypes" title={he.lookups.modelTypes} />
-      <LookupManager kind="modelCategories" title={he.lookups.modelCategories} />
-    </div>
-    <p className="muted">{he.settings.otherLater}</p>
-  </section>
-);
+/** Settings (docs/02-ui-spec.md §11). Stage 2: sizes, size sets and value lists (D-25). */
+export const SettingsPage = () => {
+  // Size labels and activity show inside the sets table – reload it when sizes change.
+  const [sizesVersion, setSizesVersion] = useState(0);
+
+  return (
+    <section>
+      <h1>{he.settings.title}</h1>
+      <div className="panels">
+        <SizesManager onChanged={() => setSizesVersion((v) => v + 1)} />
+        <SizeSetsManager key={sizesVersion} />
+      </div>
+      <h2>{he.lookups.title}</h2>
+      <div className="panels">
+        <LookupManager kind="modelTypes" title={he.lookups.modelTypes} />
+        <LookupManager kind="modelCategories" title={he.lookups.modelCategories} />
+      </div>
+      <p className="muted">{he.settings.otherLater}</p>
+    </section>
+  );
+};

@@ -32,3 +32,10 @@ export const notFound = (entity: string, id: string): AppErrorException =>
 /** Blocked by related records (BR-18); `reason` selects the Hebrew message in the UI. */
 export const hasDependents = (reason: string, count: number): AppErrorException =>
   new AppErrorException(appError('CONFLICT_FOREIGN_KEY', reason, { reason, count }));
+
+/**
+ * A business rule blocked the action (e.g. deactivating the base size – D-20). Sent as
+ * VALIDATION_FAILED with `reason`, which selects the Hebrew message in the UI.
+ */
+export const ruleViolation = (reason: string): AppErrorException =>
+  new AppErrorException(appError('VALIDATION_FAILED', reason, { reason }));

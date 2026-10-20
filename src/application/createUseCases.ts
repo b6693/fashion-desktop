@@ -9,6 +9,9 @@ import { makeDashboardUseCases } from './dashboard/dashboardUseCases';
 import { makeLookupUseCases } from './lookups/lookupUseCases';
 import { makeModelUseCases } from './models/modelUseCases';
 import { makeSeasonUseCases } from './seasons/seasonUseCases';
+import { makeModelSizeUseCases } from './sizes/modelSizeUseCases';
+import { makeSizeSetUseCases } from './sizes/sizeSetUseCases';
+import { makeSizeUseCases } from './sizes/sizeUseCases';
 import { makeGetSystemInfo, type AppInfo } from './system/getSystemInfo';
 import { makeRecordAppLaunch } from './system/recordAppLaunch';
 import { makeRunHealthCheck } from './system/runHealthCheck';
@@ -33,5 +36,8 @@ export const createUseCases = (deps: UseCaseDeps): UseCases => ({
   models: makeModelUseCases(deps),
   modelTypes: makeLookupUseCases(deps, 'modelTypes'),
   modelCategories: makeLookupUseCases(deps, 'modelCategories'),
+  sizes: makeSizeUseCases(deps),
+  sizeSets: makeSizeSetUseCases(deps),
+  modelSizes: makeModelSizeUseCases(deps),
   dashboard: makeDashboardUseCases(deps),
 });

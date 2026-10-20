@@ -6,6 +6,12 @@ export interface ModelSummary extends Model {
   readonly seasonName: string;
   readonly modelTypeName: string;
   readonly categoryName: string | null;
+  readonly initialSizeSetName: string | null;
+  readonly baseSizeLabel: string | null;
+  /** Active sizes in model order: first and last label (size range, docs/02-ui-spec.md §8.1), and count. */
+  readonly firstSizeLabel: string | null;
+  readonly lastSizeLabel: string | null;
+  readonly activeSizeCount: number;
 }
 
 export interface ModelListFilter {

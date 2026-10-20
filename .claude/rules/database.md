@@ -67,7 +67,7 @@ paths:
 
 ## הגנה מפני כפילויות
 
-- `UNIQUE` על צירופים שאסור שיחזרו: `name COLLATE NOCASE` בלקוחות ובטבלאות רשימות הערכים, `(season_id, model_number) WHERE model_number IS NOT NULL` בדגמים (D-28), `(client_id, name)` בעונות, `(model_id, size_id)` במידות לדגם, `(model_parameter_id, model_size_id)` בטבלת העבודה, `(model_id, version_number)` בגרסאות, `(product_file_id, model_id)` בתיקי מוצר.
+- `UNIQUE` על צירופים שאסור שיחזרו: `name COLLATE NOCASE` בלקוחות ובטבלאות רשימות הערכים, `(season_id, model_number) WHERE model_number IS NOT NULL` בדגמים (D-28), `(client_id, name)` בעונות, `(size_type, label COLLATE NOCASE)` במידות, `name COLLATE NOCASE` בסטים של מידות, `(size_set_id, size_id)` ו-`(size_set_id, sort_order)` בפריטי סט, `(model_id, size_id)` במידות לדגם, `(model_parameter_id, model_size_id)` בטבלת העבודה, `(model_id, version_number)` בגרסאות, `(product_file_id, model_id)` בתיקי מוצר.
 - אות פרמטר כפולה באותו דגם אינה נחסמת ב-DB: מותרת רק באישור מפורש של המשתמשת [BP §38.10]. הבדיקה ב-service.
 - פעולות יצירה מהממשק מוגנות מלחיצה כפולה (כפתור מנוטרל + בדיקת UNIQUE).
 

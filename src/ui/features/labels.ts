@@ -1,13 +1,22 @@
 import { CLIENT_STATUSES, type ClientStatus } from '../../domain/clients/Client';
 import { MODEL_STATUSES, type ModelStatus } from '../../domain/models/Model';
 import { SEASON_STATUSES, type SeasonStatus } from '../../domain/seasons/Season';
+import type { ModelSizeSource } from '../../domain/sizes/ModelSize';
+import { SIZE_TYPES, type SizeType } from '../../domain/sizes/Size';
 import type { SelectOption } from '../components/FormFields';
 import { he } from '../i18n/he';
 
 export const clientStatusLabel = (status: ClientStatus): string => he.clientStatus[status];
 export const seasonStatusLabel = (status: SeasonStatus): string => he.seasonStatus[status];
 export const modelStatusLabel = (status: ModelStatus): string => he.modelStatus[status];
+export const sizeTypeLabel = (type: SizeType): string => he.sizeType[type];
+export const modelSizeSourceLabel = (source: ModelSizeSource | null): string => (source ? he.modelSizeSource[source] : he.app.none);
 
 export const clientStatusOptions: readonly SelectOption[] = CLIENT_STATUSES.map((s) => ({ value: s, label: clientStatusLabel(s) }));
 export const seasonStatusOptions: readonly SelectOption[] = SEASON_STATUSES.map((s) => ({ value: s, label: seasonStatusLabel(s) }));
 export const modelStatusOptions: readonly SelectOption[] = MODEL_STATUSES.map((s) => ({ value: s, label: modelStatusLabel(s) }));
+export const sizeTypeOptions: readonly SelectOption[] = SIZE_TYPES.map((t) => ({ value: t, label: sizeTypeLabel(t) }));
+
+/** Replaces {name} placeholders in a text from he.ts. */
+export const fill = (text: string, values: Readonly<Record<string, string | number>>): string =>
+  text.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));

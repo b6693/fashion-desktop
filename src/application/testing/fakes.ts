@@ -6,11 +6,22 @@ import type { Client } from '../../domain/clients/Client';
 import { sameName, type LookupItem } from '../../domain/lookups/LookupItem';
 import { isOpenStatus, type Model } from '../../domain/models/Model';
 import type { Season } from '../../domain/seasons/Season';
+import type { ModelSize } from '../../domain/sizes/ModelSize';
+import { sameSize, type Size, type SizeType } from '../../domain/sizes/Size';
+import type { SizeSet, SizeSetItem } from '../../domain/sizes/SizeSet';
 import type { ApplicationSetting, ApplicationSettingsRepository } from '../../ports/repositories/ApplicationSettingsRepository';
 import type { ClientListFilter, ClientRepository, ClientSummary } from '../../ports/repositories/ClientRepository';
 import type { LookupItemWithUsage, LookupRepository } from '../../ports/repositories/LookupRepository';
 import type { ModelListFilter, ModelRepository, ModelSummary } from '../../ports/repositories/ModelRepository';
 import type { SeasonRepository, SeasonSummary } from '../../ports/repositories/SeasonRepository';
+import type {
+  ModelSizeRepository,
+  ModelSizeView,
+  SizeRepository,
+  SizeSetDetail,
+  SizeSetRepository,
+  SizeWithUsage,
+} from '../../ports/repositories/SizeRepository';
 import type { Repositories, UnitOfWork } from '../../ports/UnitOfWork';
 import type { Clock } from '../../ports/services/Clock';
 import type { DatabaseDiagnostics, DatabaseInfo } from '../../ports/services/DatabaseDiagnostics';
@@ -24,6 +35,10 @@ export interface Tables {
   models: Map<string, Model>;
   modelTypes: Map<string, LookupItem>;
   modelCategories: Map<string, LookupItem>;
+  sizes: Map<string, Size>;
+  sizeSets: Map<string, SizeSet>;
+  sizeSetItems: Map<string, SizeSetItem>;
+  modelSizes: Map<string, ModelSize>;
 }
 
 export const emptyTables = (): Tables => ({
@@ -33,6 +48,10 @@ export const emptyTables = (): Tables => ({
   models: new Map(),
   modelTypes: new Map(),
   modelCategories: new Map(),
+  sizes: new Map(),
+  sizeSets: new Map(),
+  sizeSetItems: new Map(),
+  modelSizes: new Map(),
 });
 
 const includes = (text: string | null, search: string) => (text ?? '').toLowerCase().includes(search.toLowerCase());
@@ -123,12 +142,21 @@ class SeasonRepo implements SeasonRepository {
 class ModelRepo implements ModelRepository {
   constructor(private readonly t: Tables) {}
   private summary(model: Model): ModelSummary {
+    const label = (sizeId: string | null) => (sizeId ? (this.t.sizes.get(sizeId)?.label ?? null) : null);
+    const active = [...this.t.modelSizes.values()]
+      .filter((s) => s.modelId === model.id && s.isActive)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
     return {
       ...model,
       clientName: this.t.clients.get(model.clientId)?.name ?? '',
       seasonName: this.t.seasons.get(model.seasonId)?.name ?? '',
       modelTypeName: this.t.modelTypes.get(model.modelTypeId)?.name ?? '',
       categoryName: model.categoryId ? (this.t.modelCategories.get(model.categoryId)?.name ?? null) : null,
+      initialSizeSetName: model.initialSizeSetId ? (this.t.sizeSets.get(model.initialSizeSetId)?.name ?? null) : null,
+      baseSizeLabel: label(model.baseSizeId),
+      firstSizeLabel: label(active[0]?.sizeId ?? null),
+      lastSizeLabel: label(active.at(-1)?.sizeId ?? null),
+      activeSizeCount: active.length,
     };
   }
   async list(filter: ModelListFilter) {
@@ -158,6 +186,8 @@ class ModelRepo implements ModelRepository {
   }
   async delete(id: string) {
     this.t.models.delete(id);
+    // ON DELETE CASCADE
+    for (const s of [...this.t.modelSizes.values()]) if (s.modelId === id) this.t.modelSizes.delete(s.id);
   }
   async countOpen() {
     return [...this.t.models.values()].filter((m) => m.archivedAt === null && isOpenStatus(m.status)).length;
@@ -197,6 +227,107 @@ class LookupRepo implements LookupRepository {
   }
 }
 
+class SizeRepo implements SizeRepository {
+  constructor(private readonly t: Tables) {}
+  private withUsage(size: Size): SizeWithUsage {
+    const usageCount =
+      [...this.t.sizeSetItems.values()].filter((i) => i.sizeId === size.id).length +
+      [...this.t.modelSizes.values()].filter((m) => m.sizeId === size.id).length +
+      [...this.t.models.values()].filter((m) => m.baseSizeId === size.id).length +
+      [...this.t.sizeSets.values()].filter((s) => s.defaultBaseSizeId === size.id).length;
+    return { ...size, usageCount };
+  }
+  async list() {
+    return [...this.t.sizes.values()].sort((a, b) => a.sortOrder - b.sortOrder).map((s) => this.withUsage(s));
+  }
+  async get(id: string) {
+    const size = this.t.sizes.get(id);
+    return size ? this.withUsage(size) : null;
+  }
+  async findByLabel(sizeType: SizeType, label: string) {
+    return [...this.t.sizes.values()].find((s) => sameSize(s, { sizeType, label })) ?? null;
+  }
+  async insert(size: Size) {
+    this.t.sizes.set(size.id, size);
+  }
+  async update(size: Size) {
+    this.t.sizes.set(size.id, size);
+  }
+  async delete(id: string) {
+    this.t.sizes.delete(id);
+  }
+}
+
+class SizeSetRepo implements SizeSetRepository {
+  constructor(private readonly t: Tables) {}
+  private detail(set: SizeSet): SizeSetDetail {
+    const items = [...this.t.sizeSetItems.values()]
+      .filter((i) => i.sizeSetId === set.id)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((i) => {
+        const size = this.t.sizes.get(i.sizeId);
+        return { ...i, label: size?.label ?? '', sizeType: size?.sizeType ?? 'other', sizeIsActive: size?.isActive ?? false };
+      });
+    return {
+      ...set,
+      items,
+      defaultBaseSizeLabel: set.defaultBaseSizeId ? (this.t.sizes.get(set.defaultBaseSizeId)?.label ?? null) : null,
+      usageCount: [...this.t.models.values()].filter((m) => m.initialSizeSetId === set.id).length,
+    };
+  }
+  async list() {
+    return [...this.t.sizeSets.values()].sort((a, b) => a.name.localeCompare(b.name)).map((s) => this.detail(s));
+  }
+  async get(id: string) {
+    const set = this.t.sizeSets.get(id);
+    return set ? this.detail(set) : null;
+  }
+  async findByName(name: string) {
+    return [...this.t.sizeSets.values()].find((s) => sameName(s.name, name)) ?? null;
+  }
+  async insert(set: SizeSet) {
+    this.t.sizeSets.set(set.id, set);
+  }
+  async update(set: SizeSet) {
+    this.t.sizeSets.set(set.id, set);
+  }
+  async delete(id: string) {
+    this.t.sizeSets.delete(id);
+    for (const i of [...this.t.sizeSetItems.values()]) if (i.sizeSetId === id) this.t.sizeSetItems.delete(i.id);
+  }
+  async replaceItems(sizeSetId: string, items: readonly SizeSetItem[]) {
+    for (const i of [...this.t.sizeSetItems.values()]) if (i.sizeSetId === sizeSetId) this.t.sizeSetItems.delete(i.id);
+    for (const i of items) this.t.sizeSetItems.set(i.id, i);
+  }
+}
+
+class ModelSizeRepo implements ModelSizeRepository {
+  constructor(private readonly t: Tables) {}
+  private view(modelSize: ModelSize): ModelSizeView {
+    const size = this.t.sizes.get(modelSize.sizeId);
+    return { ...modelSize, label: size?.label ?? '', sizeType: size?.sizeType ?? 'other', generalOrder: size?.sortOrder ?? 0 };
+  }
+  async listByModel(modelId: string) {
+    return [...this.t.modelSizes.values()]
+      .filter((s) => s.modelId === modelId)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((s) => this.view(s));
+  }
+  async get(id: string) {
+    const modelSize = this.t.modelSizes.get(id);
+    return modelSize ? this.view(modelSize) : null;
+  }
+  async insert(modelSize: ModelSize) {
+    this.t.modelSizes.set(modelSize.id, modelSize);
+  }
+  async update(modelSize: ModelSize) {
+    this.t.modelSizes.set(modelSize.id, modelSize);
+  }
+  async delete(id: string) {
+    this.t.modelSizes.delete(id);
+  }
+}
+
 export const createInMemoryRepositories = (t: Tables): Repositories => ({
   applicationSettings: new SettingsRepo(t),
   clients: new ClientRepo(t),
@@ -204,6 +335,9 @@ export const createInMemoryRepositories = (t: Tables): Repositories => ({
   models: new ModelRepo(t),
   modelTypes: new LookupRepo(t, 'modelTypes'),
   modelCategories: new LookupRepo(t, 'modelCategories'),
+  sizes: new SizeRepo(t),
+  sizeSets: new SizeSetRepo(t),
+  modelSizes: new ModelSizeRepo(t),
 });
 
 /** Transactional in-memory UnitOfWork: work runs on a copy that replaces the tables only on success. */

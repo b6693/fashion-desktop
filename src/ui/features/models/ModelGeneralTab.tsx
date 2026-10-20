@@ -9,7 +9,7 @@ import { ModelForm } from './ModelForm';
 
 const f = he.models.fields;
 
-/** Model card → General tab (docs/02-ui-spec.md §8.1). Client and source are read-only. */
+/** Model card → General tab (docs/02-ui-spec.md §8.1). Client, source and sizes are read-only here (sizes tab). */
 export const ModelGeneralTab = ({ model, onSaved }: { model: ModelSummary; onSaved: () => void }) => {
   const useCases = useUseCases();
   const toast = useToast();
@@ -28,7 +28,6 @@ export const ModelGeneralTab = ({ model, onSaved }: { model: ModelSummary; onSav
           status: model.status,
           notes: model.notes ?? '',
         }}
-        clientEditable={false}
         submitLabel={he.app.save}
         onSubmit={(values) => useCases.models.update(model.id, values)}
         onSaved={() => {
@@ -62,6 +61,20 @@ export const ModelGeneralTab = ({ model, onSaved }: { model: ModelSummary; onSav
         <dd>{model.categoryName ?? he.app.none}</dd>
         <dt>{f.source}</dt>
         <dd>{he.modelSource[model.sourceType]}</dd>
+        <dt>{f.initialSizeSet}</dt>
+        <dd>{model.initialSizeSetName ?? he.app.none}</dd>
+        <dt>{f.baseSize}</dt>
+        <dd>{model.baseSizeLabel ? <bdi dir="ltr">{model.baseSizeLabel}</bdi> : he.app.none}</dd>
+        <dt>{f.sizeRange}</dt>
+        <dd>
+          {model.firstSizeLabel && model.lastSizeLabel ? (
+            <>
+              <bdi dir="ltr">{model.firstSizeLabel}</bdi>–<bdi dir="ltr">{model.lastSizeLabel}</bdi>
+            </>
+          ) : (
+            he.app.none
+          )}
+        </dd>
         <dt>{f.notes}</dt>
         <dd className="pre-line">{model.notes ?? he.app.none}</dd>
         <dt>{f.createdAt}</dt>
@@ -73,7 +86,6 @@ export const ModelGeneralTab = ({ model, onSaved }: { model: ModelSummary; onSav
           <bdi dir="ltr">{formatDateTime(model.updatedAt)}</bdi>
         </dd>
       </dl>
-      <p className="muted">{he.models.sizesLater}</p>
       <button type="button" className="button" onClick={() => setEditing(true)}>
         {he.app.edit}
       </button>

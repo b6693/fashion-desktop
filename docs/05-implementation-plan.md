@@ -74,7 +74,15 @@ src/ui/features/<x>/, src/ui/pages/
 
 **מטרה:** טבלת מידות כללית, סטים של מידות, רשימת מידות עצמאית לכל דגם ומידת בסיס.
 
-**קבצים צפויים:** `0003_sizes.sql` (sizes, size_sets, size_set_items, model_sizes; הוספת `initial_size_set_id`, `base_size_id` ל-models); `src/domain/sizes/`, `SizeRepository`, use cases למידות, `SqliteSizeRepository`; מסך הגדרות – מידות וסטים; לשונית מידות; שלב "מידות" באשף.
+**קבצים צפויים:**
+- `migrations/0003_sizes.sql` (sizes, size_sets, size_set_items, model_sizes; `ALTER TABLE models ADD COLUMN` ל-`initial_size_set_id`, `base_size_id`). ללא ערכים התחלתיים – טבלת המידות מתחילה ריקה (הוחלט 2026-10-20).
+- `src/domain/sizes/{Size,SizeSet,ModelSize}.ts` – ולידציות טהורות (מידות דגם ומידת בסיס, מיקום מידה חדשה לפי סדר כללי – BR-06).
+- `src/ports/repositories/SizeRepository.ts` – `SizeRepository`, `SizeSetRepository`, `ModelSizeRepository`.
+- `src/application/sizes/` – `sizes` (list/create/update/move/setActive/delete), `sizeSets` (list/get/create/update/setActive/delete), `modelSizes` (list/add/addFromSet/move/setActive/setBase/delete); `models.create` מקבל `sizeSetId`, `sizeIds`, `baseSizeId` ויוצר דגם + מידות ב-transaction אחד.
+- `src/infrastructure/local/sqlite/repositories/Sqlite{Size,SizeSet,ModelSize}Repository.ts`.
+- `src/ui/features/sizes/` – ניהול מידות וסטים בהגדרות, עורך רשימת מידות, לשונית מידות; אשף יצירת דגם: פרטים → מידות → סיכום (שלבי "מקור" ו"קבצים" – שלבים 6, 7).
+
+"מחיקת" מידה / סט שבשימוש מושבתת אותם ומחזירה תוצאה `deactivated` (docs/02 §11). מחיקת מידה בדגם: בשלב 2 אין גרסאות, ולכן היא נמחקת (באישור) אלא אם היא מידת הבסיס; הבדיקה "הופיעה בגרסה → השבתה" מתווספת בשלב 5 (BR-07).
 
 **תלויות:** שלב 1. החלטות: D-20, D-19 – הוכרעו. `base_size_id` מתווסף כ-nullable; דגמים שנוצרו בשלב 1 (נתוני פיתוח) נשארים עם NULL, ומשלב זה יצירת דגם מחייבת מידות ומידת בסיס (נאכף ב-use case).
 

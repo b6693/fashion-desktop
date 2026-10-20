@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { ConfirmDialog } from '../components/Dialog';
 import { ActionError, ErrorView, LoadingView } from '../components/StatusViews';
 import { useToast } from '../components/Toast';
 import { modelStatusLabel } from '../features/labels';
 import { ModelGeneralTab } from '../features/models/ModelGeneralTab';
+import { ModelSizesTab } from '../features/sizes/ModelSizesTab';
 import { he } from '../i18n/he';
 import { errorMessage } from '../lib/errorMessages';
 import { useAsyncResult } from '../lib/useAsyncResult';
@@ -15,7 +16,7 @@ import { useUseCases } from '../ServicesProvider';
 
 const t = he.models;
 
-// docs/02-ui-spec.md §8 – all twelve tabs are listed; only "general" exists in stage 1.
+// docs/02-ui-spec.md §8 – all twelve tabs are listed; "general" and "sizes" exist in stage 2.
 const TABS = [
   'general',
   'files',
@@ -30,8 +31,10 @@ const TABS = [
   'payments',
   'timeEntries',
 ] as const;
+type Tab = (typeof TABS)[number];
+const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'sizes']);
 
-/** Model card (docs/02-ui-spec.md §8): header, actions (archive / delete – D-23) and the general tab. */
+/** Model card (docs/02-ui-spec.md §8): header, actions (archive / delete – D-23), general and sizes tabs. */
 export const ModelCardPage = () => {
   const { modelId = '' } = useParams();
   const useCases = useUseCases();
@@ -39,6 +42,10 @@ export const ModelCardPage = () => {
   const navigate = useNavigate();
   const action = useSubmit();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // The open tab lives in the URL (?tab=sizes) so it survives a reload.
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('tab') as Tab | null;
+  const tab: Tab = requested && ENABLED.has(requested) ? requested : 'general';
 
   const load = useCallback(() => useCases.models.get(modelId), [useCases, modelId]);
   const { state, reload } = useAsyncResult(load);
@@ -84,22 +91,24 @@ export const ModelCardPage = () => {
       {!confirmDelete && <ActionError error={action.error} />}
 
       <div role="tablist" aria-label={t.tabsLabel} className="tabs">
-        {TABS.map((tab) => (
+        {TABS.map((item) => (
           <button
-            key={tab}
+            key={item}
             type="button"
             role="tab"
-            aria-selected={tab === 'general'}
-            disabled={tab !== 'general'}
-            title={tab === 'general' ? undefined : t.tabLater}
-            className={tab === 'general' ? 'tab tab--active' : 'tab'}
+            aria-selected={item === tab}
+            disabled={!ENABLED.has(item)}
+            title={ENABLED.has(item) ? undefined : t.tabLater}
+            className={item === tab ? 'tab tab--active' : 'tab'}
+            onClick={() => setParams(item === 'general' ? {} : { tab: item }, { replace: true })}
           >
-            {t.tabs[tab]}
+            {t.tabs[item]}
           </button>
         ))}
       </div>
-      <div role="tabpanel" aria-label={t.tabs.general}>
-        <ModelGeneralTab model={model} onSaved={() => void reload()} />
+      <div role="tabpanel" aria-label={t.tabs[tab]}>
+        {tab === 'general' && <ModelGeneralTab model={model} onSaved={() => void reload()} />}
+        {tab === 'sizes' && <ModelSizesTab model={model} onChanged={() => void reload()} />}
       </div>
 
       {confirmDelete && (

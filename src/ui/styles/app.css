@@ -592,3 +592,122 @@ a.button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Stage 2 – sizes, size sets, model sizes, wizard */
+
+.panel--wide {
+  grid-column: 1 / -1;
+}
+
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-end: 0.5rem;
+}
+
+.panel-header h3 {
+  margin: 0;
+}
+
+.row--inactive td {
+  color: var(--color-muted);
+}
+
+.size-label {
+  font-weight: 600;
+}
+
+.size-label--base {
+  color: var(--color-brand);
+  text-decoration: underline;
+}
+
+.size-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.size-chip {
+  padding-inline: 0.45rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg);
+}
+
+.size-chip--base {
+  border-color: var(--color-brand);
+  font-weight: 700;
+}
+
+.fieldset {
+  margin-block: 0 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.fieldset legend {
+  padding-inline: 0.25rem;
+}
+
+.size-list__items {
+  margin: 0 0 0.5rem;
+  padding-inline-start: 1.5rem;
+}
+
+.size-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-block: 0.2rem;
+  border-block-end: 1px solid var(--color-border);
+}
+
+.size-list__item .row-actions {
+  margin-inline-start: auto;
+}
+
+.size-list select,
+.add-sizes select {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+
+.add-sizes {
+  margin-block-start: 1rem;
+}
+
+.wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.wizard-step {
+  padding-block: 0.3rem;
+  padding-inline: 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-muted);
+}
+
+.wizard-step--current {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-brand-text);
+}
+
+.size-chip--inactive {
+  border-style: dashed;
+  color: var(--color-muted);
+}

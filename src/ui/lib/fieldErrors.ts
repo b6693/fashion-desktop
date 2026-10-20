@@ -16,7 +16,8 @@ export const fieldErrorMessages = (
   if (error?.code !== 'VALIDATION_FAILED' || error.details === undefined) return {};
   const messages: Record<string, string> = {};
   for (const [field, code] of Object.entries(error.details)) {
-    if (typeof code !== 'string') continue;
+    // `reason` marks a rule violation, not a field (errorMessages.ts).
+    if (typeof code !== 'string' || field === 'reason') continue;
     messages[field] = (code === 'duplicate' ? duplicates[field] : undefined) ?? codes[code] ?? he.fieldErrors.invalid_value;
   }
   return messages;

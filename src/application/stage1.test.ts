@@ -13,7 +13,10 @@ const seed = async () => {
   const clientB = value(await useCases.clients.create({ name: 'לקוחה ב' }));
   const winterA = value(await useCases.seasons.create(clientA.id, { name: 'חורף 2027', code: 'FW-27', year: 2027 }));
   const winterB = value(await useCases.seasons.create(clientB.id, { name: 'חורף 2027' }));
-  return { ...ctx, sarafan, golf, girls, clientA, clientB, winterA, winterB };
+  // Stage 2 (D-20): every new model has sizes and a base size.
+  const size6 = value(await useCases.sizes.create({ label: '6', sizeType: 'numeric' }));
+  const sz = { sizeIds: [size6.id], baseSizeId: size6.id };
+  return { ...ctx, sarafan, golf, girls, clientA, clientB, winterA, winterB, sz };
 };
 
 describe('clients', () => {
@@ -88,8 +91,8 @@ describe('seasons', () => {
   });
 
   it('lists seasons of a client with model counts and blocks deleting a season with models', async () => {
-    const { useCases, clientA, winterA, sarafan } = await seed();
-    value(await useCases.models.create({ clientId: clientA.id, seasonId: winterA.id, name: 'סרפן', modelTypeId: sarafan.id }));
+    const { useCases, sz, clientA, winterA, sarafan } = await seed();
+    value(await useCases.models.create({ ...sz, clientId: clientA.id, seasonId: winterA.id, name: 'סרפן', modelTypeId: sarafan.id }));
 
     expect(value(await useCases.seasons.listByClient(clientA.id))).toMatchObject([{ name: 'חורף 2027', modelCount: 1 }]);
     expect(failure(await useCases.seasons.delete(winterA.id)).details).toMatchObject({ reason: 'season_has_models' });
@@ -103,10 +106,11 @@ describe('seasons', () => {
 
 describe('models', () => {
   it('creates a draft model from scratch linked to client and season (AT-02, basic part)', async () => {
-    const { useCases, clientA, winterA, sarafan, girls } = await seed();
+    const { useCases, sz, clientA, winterA, sarafan, girls } = await seed();
 
     const model = value(
       await useCases.models.create({
+        ...sz,
         clientId: clientA.id,
         seasonId: winterA.id,
         name: 'סרפן בנות',
@@ -125,10 +129,10 @@ describe('models', () => {
   });
 
   it('rejects a season that belongs to another client (AT-02)', async () => {
-    const { useCases, clientA, winterB, sarafan } = await seed();
+    const { useCases, sz, clientA, winterB, sarafan } = await seed();
 
     const error = failure(
-      await useCases.models.create({ clientId: clientA.id, seasonId: winterB.id, name: 'x', modelTypeId: sarafan.id }),
+      await useCases.models.create({ ...sz, clientId: clientA.id, seasonId: winterB.id, name: 'x', modelTypeId: sarafan.id }),
     );
 
     expect(error).toMatchObject({ code: 'VALIDATION_FAILED', details: { seasonId: 'season_not_in_client' } });
@@ -136,26 +140,26 @@ describe('models', () => {
   });
 
   it('requires name and model type (AT-02)', async () => {
-    const { useCases, clientA, winterA } = await seed();
-    const error = failure(await useCases.models.create({ clientId: clientA.id, seasonId: winterA.id, name: '', modelTypeId: '' }));
+    const { useCases, sz, clientA, winterA } = await seed();
+    const error = failure(await useCases.models.create({ ...sz, clientId: clientA.id, seasonId: winterA.id, name: '', modelTypeId: '' }));
     expect(error.details).toEqual({ name: 'required', modelTypeId: 'required' });
   });
 
   it('keeps model numbers unique per season, not across seasons (D-28)', async () => {
-    const { useCases, clientA, clientB, winterA, winterB, sarafan } = await seed();
+    const { useCases, sz, clientA, clientB, winterA, winterB, sarafan } = await seed();
     const base = { name: 'x', modelTypeId: sarafan.id, modelNumber: '1001' };
-    value(await useCases.models.create({ ...base, clientId: clientA.id, seasonId: winterA.id }));
+    value(await useCases.models.create({ ...sz, ...base, clientId: clientA.id, seasonId: winterA.id }));
 
-    expect(failure(await useCases.models.create({ ...base, clientId: clientA.id, seasonId: winterA.id })).details).toEqual({
+    expect(failure(await useCases.models.create({ ...sz, ...base, clientId: clientA.id, seasonId: winterA.id })).details).toEqual({
       modelNumber: 'duplicate',
     });
-    expect(value(await useCases.models.create({ ...base, clientId: clientB.id, seasonId: winterB.id })).modelNumber).toBe('1001');
+    expect(value(await useCases.models.create({ ...sz, ...base, clientId: clientB.id, seasonId: winterB.id })).modelNumber).toBe('1001');
   });
 
   it('moves a model to another season of the same client only (D-28)', async () => {
-    const { useCases, clientA, winterA, winterB, sarafan } = await seed();
+    const { useCases, sz, clientA, winterA, winterB, sarafan } = await seed();
     const summer = value(await useCases.seasons.create(clientA.id, { name: 'קיץ 2027' }));
-    const model = value(await useCases.models.create({ clientId: clientA.id, seasonId: winterA.id, name: 'x', modelTypeId: sarafan.id }));
+    const model = value(await useCases.models.create({ ...sz, clientId: clientA.id, seasonId: winterA.id, name: 'x', modelTypeId: sarafan.id }));
 
     expect(value(await useCases.models.update(model.id, { seasonId: summer.id, name: 'x', modelTypeId: sarafan.id })).seasonId).toBe(summer.id);
     expect(failure(await useCases.models.update(model.id, { seasonId: winterB.id, name: 'x', modelTypeId: sarafan.id })).details).toEqual({
@@ -164,8 +168,8 @@ describe('models', () => {
   });
 
   it('archives and restores; archived models are hidden by default (D-23)', async () => {
-    const { useCases, clientA, winterA, sarafan, clock } = await seed();
-    const model = value(await useCases.models.create({ clientId: clientA.id, seasonId: winterA.id, name: 'x', modelTypeId: sarafan.id }));
+    const { useCases, sz, clientA, winterA, sarafan, clock } = await seed();
+    const model = value(await useCases.models.create({ ...sz, clientId: clientA.id, seasonId: winterA.id, name: 'x', modelTypeId: sarafan.id }));
 
     clock.set('2026-10-20T10:00:00.000Z');
     expect(value(await useCases.models.archive(model.id)).archivedAt).toBe('2026-10-20T10:00:00.000Z');
@@ -178,10 +182,10 @@ describe('models', () => {
   });
 
   it('filters by status "open", type and search text', async () => {
-    const { useCases, clientA, winterA, sarafan, golf } = await seed();
+    const { useCases, sz, clientA, winterA, sarafan, golf } = await seed();
     const base = { clientId: clientA.id, seasonId: winterA.id };
-    value(await useCases.models.create({ ...base, name: 'סרפן כותנה', modelTypeId: sarafan.id, modelNumber: 'A-1' }));
-    value(await useCases.models.create({ ...base, name: 'גולף', modelTypeId: golf.id, status: 'completed' }));
+    value(await useCases.models.create({ ...sz, ...base, name: 'סרפן כותנה', modelTypeId: sarafan.id, modelNumber: 'A-1' }));
+    value(await useCases.models.create({ ...sz, ...base, name: 'גולף', modelTypeId: golf.id, status: 'completed' }));
 
     expect(value(await useCases.models.list({ status: 'open' })).map((m) => m.name)).toEqual(['סרפן כותנה']);
     expect(value(await useCases.models.list({ modelTypeId: golf.id })).map((m) => m.name)).toEqual(['גולף']);
@@ -189,16 +193,16 @@ describe('models', () => {
   });
 
   it('deletes a model without dependents', async () => {
-    const { useCases, clientA, winterA, sarafan } = await seed();
-    const model = value(await useCases.models.create({ clientId: clientA.id, seasonId: winterA.id, name: 'x', modelTypeId: sarafan.id }));
+    const { useCases, sz, clientA, winterA, sarafan } = await seed();
+    const model = value(await useCases.models.create({ ...sz, clientId: clientA.id, seasonId: winterA.id, name: 'x', modelTypeId: sarafan.id }));
 
     expect(value(await useCases.models.delete(model.id))).toBeNull();
     expect(failure(await useCases.models.get(model.id)).code).toBe('NOT_FOUND');
   });
 
   it('does not allow choosing an inactive type, but keeps one already assigned (D-25)', async () => {
-    const { useCases, clientA, winterA, sarafan, golf } = await seed();
-    const model = value(await useCases.models.create({ clientId: clientA.id, seasonId: winterA.id, name: 'x', modelTypeId: sarafan.id }));
+    const { useCases, sz, clientA, winterA, sarafan, golf } = await seed();
+    const model = value(await useCases.models.create({ ...sz, clientId: clientA.id, seasonId: winterA.id, name: 'x', modelTypeId: sarafan.id }));
     value(await useCases.modelTypes.setActive(sarafan.id, false));
     value(await useCases.modelTypes.setActive(golf.id, false));
 
@@ -239,8 +243,8 @@ describe('model types / categories (D-25)', () => {
   });
 
   it('does not delete a value in use; an unused value is deleted', async () => {
-    const { useCases, clientA, winterA, sarafan, golf } = await seed();
-    value(await useCases.models.create({ clientId: clientA.id, seasonId: winterA.id, name: 'x', modelTypeId: sarafan.id }));
+    const { useCases, sz, clientA, winterA, sarafan, golf } = await seed();
+    value(await useCases.models.create({ ...sz, clientId: clientA.id, seasonId: winterA.id, name: 'x', modelTypeId: sarafan.id }));
 
     expect(failure(await useCases.modelTypes.delete(sarafan.id)).details).toMatchObject({ reason: 'lookup_in_use', count: 1 });
     expect(value(await useCases.modelTypes.delete(golf.id))).toBeNull();

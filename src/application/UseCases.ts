@@ -4,10 +4,13 @@ import type { Client, ClientInput, ClientStatus } from '../domain/clients/Client
 import type { LookupItem } from '../domain/lookups/LookupItem';
 import type { Model, ModelInput, NewModelInput } from '../domain/models/Model';
 import type { Season, SeasonInput } from '../domain/seasons/Season';
+import type { RemovalOutcome, Size, SizeInput } from '../domain/sizes/Size';
+import type { SizeSet, SizeSetInput } from '../domain/sizes/SizeSet';
 import type { ClientListFilter, ClientSummary } from '../ports/repositories/ClientRepository';
 import type { LookupItemWithUsage } from '../ports/repositories/LookupRepository';
 import type { ModelListFilter, ModelSummary } from '../ports/repositories/ModelRepository';
 import type { SeasonSummary } from '../ports/repositories/SeasonRepository';
+import type { ModelSizeView, SizeSetDetail, SizeWithUsage } from '../ports/repositories/SizeRepository';
 import type { DatabaseInfo } from '../ports/services/DatabaseDiagnostics';
 
 // The single entry point the UI uses (docs/00-architecture.md §3.2).
@@ -78,7 +81,7 @@ export interface SeasonUseCases {
 export interface ModelUseCases {
   list(filter?: ModelListFilter): Promise<Result<ModelSummary[]>>;
   get(id: string): Promise<Result<ModelSummary>>;
-  /** Stage 1: source "scratch" only, without sizes or files. */
+  /** Source "scratch" with its sizes and base size (BR-01, D-20), in one transaction. Files: stage 7. */
   create(input: NewModelInput): Promise<Result<Model>>;
   update(id: string, input: ModelInput): Promise<Result<Model>>;
   archive(id: string): Promise<Result<Model>>;
@@ -99,6 +102,47 @@ export interface LookupUseCases {
   delete(id: string): Promise<Result<null>>;
 }
 
+export interface SizeUseCases {
+  /** Active sizes by general order, unless includeInactive (settings screen). */
+  list(options?: { readonly includeInactive?: boolean }): Promise<Result<SizeWithUsage[]>>;
+  /** insertAt = 0-based place in the general order; default last. */
+  create(input: SizeInput & { readonly insertAt?: number | null }): Promise<Result<Size>>;
+  update(id: string, input: SizeInput): Promise<Result<Size>>;
+  move(id: string, direction: 'up' | 'down'): Promise<Result<null>>;
+  setActive(id: string, active: boolean): Promise<Result<Size>>;
+  /** A size in use is deactivated instead (BR-18). */
+  delete(id: string): Promise<Result<RemovalOutcome>>;
+}
+
+export interface SizeSetUseCases {
+  /** Active sets by name, unless includeInactive (settings screen). */
+  list(options?: { readonly includeInactive?: boolean }): Promise<Result<SizeSetDetail[]>>;
+  get(id: string): Promise<Result<SizeSetDetail>>;
+  /** Saves the set with its sizes in the given order. */
+  create(input: SizeSetInput): Promise<Result<SizeSet>>;
+  update(id: string, input: SizeSetInput): Promise<Result<SizeSet>>;
+  setActive(id: string, active: boolean): Promise<Result<SizeSet>>;
+  /** A set that models were created from is deactivated instead (BR-18). */
+  delete(id: string): Promise<Result<RemovalOutcome>>;
+}
+
+/** The size list of one model (BR-06, BR-07, D-19, D-20). Ids are model size ids unless named otherwise. */
+export interface ModelSizeUseCases {
+  /** All sizes of the model, active and inactive, in model order. */
+  list(modelId: string): Promise<Result<ModelSizeView[]>>;
+  /** BR-06: placed by general order; a size removed earlier is reactivated. */
+  add(modelId: string, sizeId: string): Promise<Result<ModelSizeView>>;
+  /** Adds the active sizes of a set that the model lacks; returns the added ones. */
+  addFromSet(modelId: string, sizeSetId: string): Promise<Result<ModelSizeView[]>>;
+  move(id: string, direction: 'up' | 'down'): Promise<Result<null>>;
+  /** D-20: the base size cannot be deactivated. */
+  setActive(id: string, active: boolean): Promise<Result<ModelSizeView>>;
+  /** D-20: only an active size of the model. */
+  setBase(id: string): Promise<Result<Model>>;
+  /** BR-07; the base size cannot be deleted. */
+  delete(id: string): Promise<Result<RemovalOutcome>>;
+}
+
 export interface DashboardSummary {
   readonly activeClientCount: number;
   readonly openModelCount: number;
@@ -115,5 +159,8 @@ export interface UseCases {
   readonly models: ModelUseCases;
   readonly modelTypes: LookupUseCases;
   readonly modelCategories: LookupUseCases;
+  readonly sizes: SizeUseCases;
+  readonly sizeSets: SizeSetUseCases;
+  readonly modelSizes: ModelSizeUseCases;
   readonly dashboard: DashboardUseCases;
 }

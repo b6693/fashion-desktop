@@ -3,8 +3,10 @@ import { he } from '../i18n/he';
 
 const messages: Readonly<Record<string, string>> = he.errors;
 
-// CONFLICT_FOREIGN_KEY carries a `reason` from the use case (BR-18) with a more specific message.
+// CONFLICT_FOREIGN_KEY (BR-18) and rule violations (VALIDATION_FAILED, e.g. D-20) carry a `reason`
+// from the use case with a more specific message.
 const reasons: Readonly<Record<string, string>> = {
+  ...he.rules,
   client_has_seasons: he.clients.deleteBlocked,
   client_has_models: he.clients.deleteBlocked,
   season_has_models: he.seasons.deleteBlocked,

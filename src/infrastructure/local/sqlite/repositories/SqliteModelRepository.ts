@@ -1,15 +1,26 @@
 import type { Model, ModelSourceType, ModelStatus } from '../../../../domain/models/Model';
 import type { ModelListFilter, ModelRepository, ModelSummary } from '../../../../ports/repositories/ModelRepository';
 import type { SqlExecutor, SqlRow, SqlValue } from '../SqlExecutor';
-import { asText, asTextOrNull, asTime, asTimeOrNull, asUuid, containsPattern } from './rows';
+import { asNumber, asText, asTextOrNull, asTime, asTimeOrNull, asUuid, containsPattern } from './rows';
+
+// Size range = first and last active size in model order (docs/02-ui-spec.md §8.1).
+const activeSizeLabel = (direction: 'ASC' | 'DESC') => `
+  (SELECT z.label FROM model_sizes ms JOIN sizes z ON z.id = ms.size_id
+   WHERE ms.model_id = m.id AND ms.is_active = 1 ORDER BY ms.sort_order ${direction} LIMIT 1)`;
 
 const SUMMARY_SELECT = `
-  SELECT m.*, c.name AS client_name, s.name AS season_name, t.name AS model_type_name, g.name AS category_name
+  SELECT m.*, c.name AS client_name, s.name AS season_name, t.name AS model_type_name, g.name AS category_name,
+         ss.name AS initial_size_set_name, b.label AS base_size_label,
+         ${activeSizeLabel('ASC')} AS first_size_label,
+         ${activeSizeLabel('DESC')} AS last_size_label,
+         (SELECT COUNT(*) FROM model_sizes ms WHERE ms.model_id = m.id AND ms.is_active = 1) AS active_size_count
   FROM models m
   JOIN clients c ON c.id = m.client_id
   JOIN seasons s ON s.id = m.season_id
   JOIN model_types t ON t.id = m.model_type_id
-  LEFT JOIN model_categories g ON g.id = m.category_id`;
+  LEFT JOIN model_categories g ON g.id = m.category_id
+  LEFT JOIN size_sets ss ON ss.id = m.initial_size_set_id
+  LEFT JOIN sizes b ON b.id = m.base_size_id`;
 
 const toModel = (row: SqlRow): Model => ({
   id: asUuid(row['id']),
@@ -21,6 +32,8 @@ const toModel = (row: SqlRow): Model => ({
   modelTypeId: asUuid(row['model_type_id']),
   categoryId: row['category_id'] === null ? null : asUuid(row['category_id']),
   sourceType: row['source_type'] as ModelSourceType,
+  initialSizeSetId: row['initial_size_set_id'] === null ? null : asUuid(row['initial_size_set_id']),
+  baseSizeId: row['base_size_id'] === null ? null : asUuid(row['base_size_id']),
   notes: asTextOrNull(row['notes']),
   archivedAt: asTimeOrNull(row['archived_at']),
   createdAt: asTime(row['created_at']),
@@ -33,9 +46,14 @@ const toSummary = (row: SqlRow): ModelSummary => ({
   seasonName: asText(row['season_name']),
   modelTypeName: asText(row['model_type_name']),
   categoryName: asTextOrNull(row['category_name']),
+  initialSizeSetName: asTextOrNull(row['initial_size_set_name']),
+  baseSizeLabel: asTextOrNull(row['base_size_label']),
+  firstSizeLabel: asTextOrNull(row['first_size_label']),
+  lastSizeLabel: asTextOrNull(row['last_size_label']),
+  activeSizeCount: asNumber(row['active_size_count']),
 });
 
-// Editable columns; client_id and source_type are fixed after creation (docs/03-data-model.md §4).
+// Editable columns; client_id, source_type and initial_size_set_id are fixed after creation (docs/03-data-model.md §4).
 const params = (m: Model): SqlValue[] => [
   m.seasonId,
   m.name,
@@ -44,6 +62,7 @@ const params = (m: Model): SqlValue[] => [
   m.modelTypeId,
   m.categoryId,
   m.notes,
+  m.baseSizeId,
   m.archivedAt,
   m.updatedAt,
   m.id,
@@ -85,17 +104,17 @@ export class SqliteModelRepository implements ModelRepository {
 
   async insert(m: Model): Promise<void> {
     await this.db.execute(
-      `INSERT INTO models (season_id, name, model_number, status, model_type_id, category_id, notes, archived_at,
-                           updated_at, id, client_id, source_type, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [...params(m), m.clientId, m.sourceType, m.createdAt],
+      `INSERT INTO models (season_id, name, model_number, status, model_type_id, category_id, notes, base_size_id,
+                           archived_at, updated_at, id, client_id, source_type, initial_size_set_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [...params(m), m.clientId, m.sourceType, m.initialSizeSetId, m.createdAt],
     );
   }
 
   async update(m: Model): Promise<void> {
     await this.db.execute(
       `UPDATE models SET season_id = ?, name = ?, model_number = ?, status = ?, model_type_id = ?, category_id = ?,
-                         notes = ?, archived_at = ?, updated_at = ?
+                         notes = ?, base_size_id = ?, archived_at = ?, updated_at = ?
        WHERE id = ?`,
       params(m),
     );

@@ -56,6 +56,8 @@ const model: ModelSummary = {
   modelTypeId: uuid(4),
   categoryId: null,
   sourceType: 'scratch',
+  initialSizeSetId: null,
+  baseSizeId: null,
   notes: null,
   archivedAt: null,
   createdAt: T,
@@ -64,6 +66,11 @@ const model: ModelSummary = {
   seasonName: season.name,
   modelTypeName: 'סרפן',
   categoryName: null,
+  initialSizeSetName: null,
+  baseSizeLabel: null,
+  firstSizeLabel: null,
+  lastSizeLabel: null,
+  activeSizeCount: 0,
 };
 
 const sarafan: LookupItemWithUsage = { id: uuid(4), name: 'סרפן', sortOrder: 1, isActive: true, createdAt: T, updatedAt: T, usageCount: 1 };
@@ -145,8 +152,8 @@ describe('client card (docs/02 §3)', () => {
 });
 
 describe('new model (docs/02 §7, AT-02)', () => {
-  it('shows field errors next to name and type when they are missing', async () => {
-    const create = vi.fn(async () => err(appError('VALIDATION_FAILED', 'x', { name: 'required', modelTypeId: 'required' })));
+  it('shows field errors next to name and type when they are missing (wizard step 1)', async () => {
+    const create = vi.fn();
     renderApp(
       `/models/new?clientId=${client.id}&seasonId=${season.id}`,
       mockUseCases({
@@ -159,11 +166,12 @@ describe('new model (docs/02 §7, AT-02)', () => {
     );
 
     await screen.findByRole('option', { name: season.name });
-    await userEvent.click(screen.getByRole('button', { name: he.models.create }));
+    await userEvent.click(screen.getByRole('button', { name: he.wizard.next }));
 
     expect(await screen.findByLabelText(new RegExp(`^${he.models.fields.name}`))).toHaveAccessibleDescription(he.fieldErrors.required);
     expect(screen.getByLabelText(new RegExp(`^${he.models.fields.modelTypeId}`))).toHaveAccessibleDescription(he.fieldErrors.required);
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ clientId: client.id, seasonId: season.id }));
+    expect(screen.getByLabelText(new RegExp(`^${he.models.fields.seasonId}`))).not.toHaveAccessibleDescription(he.fieldErrors.required);
+    expect(create).not.toHaveBeenCalled();
   });
 });
 

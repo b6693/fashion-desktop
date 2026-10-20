@@ -192,9 +192,12 @@ application_settings, backup_history (עצמאיות)
 | size_type | TEXT | כן | `numeric` / `letter` / `age` / `other`, ברירת מחדל `other` |
 | is_active | INTEGER | כן | ברירת מחדל 1 |
 
+- **CHECK:** `label` באורך 1–20 ו-`label = trim(label)`.
 - **Indexes:** `sort_order`.
-- **Unique:** `(size_type, label)`.
-- **מחיקה:** RESTRICT מצד size_set_items, model_sizes, חוקי דירוג, version_values, corrections, models, master_models. בפועל – `is_active = 0` [BP §15A].
+- **Unique:** `(size_type, label COLLATE NOCASE)` – `XS` ו-`xs` מאותו סוג הם אותה מידה (כמו D-28).
+- **סדר:** ה-service ממספר מחדש `1..n` בכל הוספה / הזזה (מיקום נבחר בהוספה, חצים להזזה). הערך נשמר כ-`REAL` כדי לאפשר בעתיד הכנסה בין מידות בלי מספור מחדש.
+- **מחיקה:** RESTRICT מצד size_set_items, model_sizes, חוקי דירוג, version_values, corrections, models, master_models. בפועל – `is_active = 0` [BP §15A]: "מחיקה" של מידה שבשימוש מושבתת אותה ומחזירה הודעה "המידה בשימוש ולכן הושבתה ולא נמחקה"; מידה שאינה בשימוש נמחקת.
+- **השבתה:** מידה מושבתת אינה מוצעת להוספה לסט או לדגם; היא נשארת בסטים ובדגמים שכבר כוללים אותה.
 - **עדכון:** `label` – אזהרה אם המידה מופיעה בגרסאות (הגרסאות שומרות עותק, אינן משתנות).
 
 ## 7. size_sets
@@ -209,9 +212,12 @@ application_settings, backup_history (עצמאיות)
 | notes | TEXT | לא | |
 | is_active | INTEGER | כן | ברירת מחדל 1 (המלצה) |
 
+- **CHECK:** `name` באורך 1–100 ו-`name = trim(name)`.
 - **FK:** `default_base_size_id → sizes RESTRICT`.
-- **Unique:** `name`.
-- **מחיקה:** RESTRICT מצד models.initial_size_set_id, master_models. בפועל – `is_active = 0`.
+- **Unique:** `name COLLATE NOCASE`.
+- **מידת בסיס ברירת מחדל:** חייבת להיות אחת המידות בסט (service). לא ניתן להסיר אותה מהסט לפני שמחליפים או מנקים אותה (כמו D-20 בדגם).
+- **מחיקה:** RESTRICT מצד models.initial_size_set_id, master_models. בפועל – `is_active = 0`: "מחיקה" של סט שבשימוש מושבתת אותו; סט שאינו בשימוש נמחק (פריטיו ב-CASCADE).
+- **השבתה:** סט מושבת אינו מוצע באשף יצירת דגם.
 - **עדכון:** שינוי הסט אינו משפיע על דגמים קיימים [BP §7, §15A].
 
 ## 8. size_set_items
@@ -228,7 +234,9 @@ application_settings, backup_history (עצמאיות)
 
 - **FK:** `size_set_id → size_sets ON DELETE CASCADE`; `size_id → sizes RESTRICT`.
 - **Unique:** `(size_set_id, size_id)`, `(size_set_id, sort_order)`.
-- **מחיקה / עדכון:** חופשיים; אינם משפיעים על דגמים קיימים.
+- **Indexes:** `size_id`.
+- **מחיקה / עדכון:** חופשיים; אינם משפיעים על דגמים קיימים. הפריטים נשמרים יחד עם הסט: שמירת סט מחליפה את כל הפריטים שלו באותה transaction (אין הפניות לפריט בודד). מידה מושבתת שכבר בסט נשארת; מידה מושבתת חדשה אינה נוספת.
+- **`is_active`:** קיים לפי [BP §15]; ב-MVP אינו מוצג בממשק (הסרת מידה מסט = מחיקת הפריט). יצירת דגם מסט לוקחת פריטים פעילים של מידות פעילות בלבד.
 
 ## 9. model_sizes
 
@@ -243,8 +251,9 @@ application_settings, backup_history (עצמאיות)
 | is_active | INTEGER | כן | ברירת מחדל 1 |
 | source | TEXT | לא | `size_set` / `manual` / `historical_import` [BP §15A] |
 
+- **CHECK:** `source IS NULL OR source IN ('size_set', 'manual', 'historical_import')`.
 - **FK:** `model_id → models ON DELETE CASCADE`; `size_id → sizes RESTRICT`.
-- **Indexes:** `(model_id, sort_order)`.
+- **Indexes:** `(model_id, sort_order)`, `size_id`.
 - **Unique:** `(model_id, size_id)`; `(id, model_id)` – יעד ל-FK מורכב מ-working_table_values.
 - **מחיקה:** רק אם המידה לא הופיעה ב-version_values של הדגם; אחרת `is_active = 0` (BR-07). מחיקה מוחקת בשרשור את תאי טבלת העבודה של המידה.
 - **עדכון:** `sort_order`, `is_active`. סדר רציף נשמר על ידי ה-service. מידת הבסיס של הדגם אינה ניתנת להשבתה לפני החלפתה (D-20).

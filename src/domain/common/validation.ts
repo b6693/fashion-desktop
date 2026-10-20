@@ -13,7 +13,8 @@ export type FieldErrorCode =
   | 'duplicate'
   | 'not_found'
   | 'inactive'
-  | 'season_not_in_client';
+  | 'season_not_in_client'
+  | 'base_not_in_sizes';
 
 export type FieldErrors = Record<string, FieldErrorCode>;
 

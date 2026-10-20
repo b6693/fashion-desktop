@@ -63,7 +63,7 @@
 
 ### 3.3 ports
 
-**Repositories** (`src/ports/repositories/`): `ClientRepository`, `SeasonRepository`, `ModelRepository`, `SizeRepository` (כולל סטים ומידות לדגם), `ParameterRepository` (כולל ספריית פרמטרים), `GradingRuleRepository`, `WorkingTableRepository`, `VersionRepository`, `CorrectionRepository`, `MasterModelRepository`, `ProductFileRepository`, `PaymentRepository`, `TimeEntryRepository`, `FileReferenceRepository`.
+**Repositories** (`src/ports/repositories/`): `ClientRepository`, `SeasonRepository`, `ModelRepository`, `SizeRepository` (קובץ אחד: `SizeRepository`, `SizeSetRepository`, `ModelSizeRepository`), `ParameterRepository` (כולל ספריית פרמטרים), `GradingRuleRepository`, `WorkingTableRepository`, `VersionRepository`, `CorrectionRepository`, `MasterModelRepository`, `ProductFileRepository`, `PaymentRepository`, `TimeEntryRepository`, `FileReferenceRepository`.
 
 **UnitOfWork:**
 

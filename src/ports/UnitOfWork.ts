@@ -3,6 +3,7 @@ import type { ClientRepository } from './repositories/ClientRepository';
 import type { ModelCategoryRepository, ModelTypeRepository } from './repositories/LookupRepository';
 import type { ModelRepository } from './repositories/ModelRepository';
 import type { SeasonRepository } from './repositories/SeasonRepository';
+import type { ModelSizeRepository, SizeRepository, SizeSetRepository } from './repositories/SizeRepository';
 
 /** All repositories available inside one transaction. Grows stage by stage. */
 export interface Repositories {
@@ -12,6 +13,9 @@ export interface Repositories {
   readonly models: ModelRepository;
   readonly modelTypes: ModelTypeRepository;
   readonly modelCategories: ModelCategoryRepository;
+  readonly sizes: SizeRepository;
+  readonly sizeSets: SizeSetRepository;
+  readonly modelSizes: ModelSizeRepository;
 }
 
 export interface UnitOfWork {

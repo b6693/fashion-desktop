@@ -56,7 +56,7 @@ describe('SQLite infrastructure (node:sqlite, temporary file)', () => {
 
       const reopened = await openDatabase(db.open(), { databaseLocation: db.path, logger: testLogger });
 
-      expect(reopened.migration).toEqual({ fromVersion: 2, toVersion: 2 });
+      expect(reopened.migration).toEqual({ fromVersion: 3, toVersion: 3 });
       expect((await reopened.uow.run((r) => r.applicationSettings.get('persist.check')))?.value).toBe('kept');
     });
 
@@ -135,7 +135,7 @@ describe('SQLite infrastructure (node:sqlite, temporary file)', () => {
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       expect(result.value.checks.filter((c) => !c.passed)).toEqual([]);
-      expect(result.value.database).toMatchObject({ schemaVersion: 2, foreignKeysEnabled: true, journalMode: 'wal' });
+      expect(result.value.database).toMatchObject({ schemaVersion: 3, foreignKeysEnabled: true, journalMode: 'wal' });
     });
 
     it('passes when two checks run concurrently (React StrictMode runs effects twice in dev)', async () => {

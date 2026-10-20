@@ -1,5 +1,6 @@
 import { hasErrors, type FieldErrors } from '../../domain/common/validation';
 import { validateModelInput, type Model, type ModelFields } from '../../domain/models/Model';
+import { validateModelSizes } from '../../domain/sizes/ModelSize';
 import type { Uuid } from '../../shared/ids';
 import type { Repositories, UnitOfWork } from '../../ports/UnitOfWork';
 import type { ModelSummary } from '../../ports/repositories/ModelRepository';
@@ -8,6 +9,8 @@ import type { IdGenerator } from '../../ports/services/IdGenerator';
 import type { Logger } from '../../ports/services/Logger';
 import type { ModelUseCases } from '../UseCases';
 import { createRunner, notFound, validationFailed } from '../common/useCaseRunner';
+import { checkNewModelSizes, insertNewModelSizes } from '../sizes/modelSizeUseCases';
+import { toModel } from './toModel';
 
 export interface ModelDeps {
   readonly uow: UnitOfWork;
@@ -19,11 +22,6 @@ export interface ModelDeps {
 const requireModel = async (repos: Repositories, id: string): Promise<ModelSummary> => {
   const model = await repos.models.get(id);
   if (model === null) throw notFound('model', id);
-  return model;
-};
-
-const toModel = (summary: ModelSummary): Model => {
-  const { clientName: _c, seasonName: _s, modelTypeName: _t, categoryName: _g, ...model } = summary;
   return model;
 };
 
@@ -86,10 +84,14 @@ export const makeModelUseCases = ({ uow, clock, ids, logger }: ModelDeps): Model
         uow.run(async (repos) => {
           const client = await repos.clients.get(input.clientId);
           const { fields, errors } = validateModelInput(input);
-          if (client === null) errors['clientId'] = 'not_found';
-          if (hasErrors(errors) || client === null) throw validationFailed(errors);
+          // D-20: sizes and a base size are part of creating a model (BR-01).
+          const sizes = validateModelSizes(input);
+          const fieldErrors = { ...errors, ...sizes.errors };
+          if (client === null) fieldErrors['clientId'] = 'not_found';
+          if (hasErrors(fieldErrors) || client === null) throw validationFailed(fieldErrors);
 
-          const referenceErrors = await checkReferences(repos, client.id, fields, null);
+          const sizeCheck = await checkNewModelSizes(repos, sizes.fields);
+          const referenceErrors = { ...(await checkReferences(repos, client.id, fields, null)), ...sizeCheck.errors };
           if (hasErrors(referenceErrors)) throw validationFailed(referenceErrors);
 
           const now = clock.now();
@@ -101,12 +103,21 @@ export const makeModelUseCases = ({ uow, clock, ids, logger }: ModelDeps): Model
             modelTypeId: fields.modelTypeId as Uuid,
             categoryId: fields.categoryId as Uuid | null,
             sourceType: 'scratch',
+            initialSizeSetId: sizeCheck.set?.id ?? null,
+            baseSizeId: sizes.fields.baseSizeId as Uuid,
             archivedAt: null,
             createdAt: now,
             updatedAt: now,
           };
+          // One transaction: the model and its sizes, or nothing.
           await repos.models.insert(model);
-          logger.info('model created', { modelId: model.id, clientId: client.id, seasonId: model.seasonId });
+          await insertNewModelSizes(repos, ids, model.id, sizes.fields, sizeCheck.set, now);
+          logger.info('model created', {
+            modelId: model.id,
+            clientId: client.id,
+            seasonId: model.seasonId,
+            sizes: sizes.fields.sizeIds.length,
+          });
           return model;
         }),
       ),

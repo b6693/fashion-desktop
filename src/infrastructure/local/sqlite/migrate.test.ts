@@ -23,15 +23,15 @@ describe('migrations', () => {
   });
   afterEach(() => db.cleanup());
 
-  it('brings an empty database to the latest version (2) with the stage 0–1 tables', async () => {
+  it('brings an empty database to the latest version (3) with the stage 0–2 tables', async () => {
     const executor = withErrorMapping(db.open());
     await configureConnection(executor);
 
     const outcome = await runMigrations(executor, MIGRATIONS, testLogger);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(2);
-    expect(outcome).toEqual({ fromVersion: 0, toVersion: 2 });
-    expect(await readSchemaVersion(executor)).toBe(2);
+    expect(LATEST_SCHEMA_VERSION).toBe(3);
+    expect(outcome).toEqual({ fromVersion: 0, toVersion: 3 });
+    expect(await readSchemaVersion(executor)).toBe(3);
     const tables = await executor.select<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     );
@@ -39,14 +39,18 @@ describe('migrations', () => {
       'application_settings',
       'clients',
       'model_categories',
+      'model_sizes',
       'model_types',
       'models',
       'seasons',
+      'size_set_items',
+      'size_sets',
+      'sizes',
     ]);
     expect(await executor.select('PRAGMA foreign_key_check')).toEqual([]);
   });
 
-  it('upgrades a stage 0 database (version 1) to version 2 and keeps its data', async () => {
+  it('upgrades a stage 0 database (version 1) to the latest version and keeps its data', async () => {
     const executor = withErrorMapping(db.open());
     await runMigrations(executor, MIGRATIONS.slice(0, 1), testLogger);
     await executor.execute(
@@ -55,8 +59,29 @@ describe('migrations', () => {
 
     const outcome = await runMigrations(executor, MIGRATIONS, testLogger);
 
-    expect(outcome).toEqual({ fromVersion: 1, toVersion: 2 });
+    expect(outcome).toEqual({ fromVersion: 1, toVersion: 3 });
     expect(await executor.select('SELECT value FROM application_settings')).toEqual([{ value: '{"launchCount":3}' }]);
+  });
+
+  it('upgrades a stage 1 database (version 2): existing models keep a NULL base size and no sizes (D-20)', async () => {
+    const executor = withErrorMapping(db.open());
+    await configureConnection(executor);
+    await runMigrations(executor, MIGRATIONS.slice(0, 2), testLogger);
+    const T = '2026-10-20T08:00:00.000Z';
+    await executor.execute("INSERT INTO clients (id, name, status, created_at, updated_at) VALUES ('c1', 'א', 'active', ?, ?)", [T, T]);
+    await executor.execute("INSERT INTO seasons (id, client_id, name, status, created_at, updated_at) VALUES ('s1', 'c1', 'חורף', 'active', ?, ?)", [T, T]);
+    await executor.execute(
+      `INSERT INTO models (id, client_id, season_id, name, status, model_type_id, source_type, created_at, updated_at)
+       VALUES ('m1', 'c1', 's1', 'דגם', 'draft', '5d0f7a3e-1c2b-4e6a-9f10-000000000101', 'scratch', ?, ?)`,
+      [T, T],
+    );
+
+    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 2, toVersion: 3 });
+    expect(await executor.select('SELECT id, name, initial_size_set_id, base_size_id FROM models')).toEqual([
+      { id: 'm1', name: 'דגם', initial_size_set_id: null, base_size_id: null },
+    ]);
+    expect(await executor.select('SELECT COUNT(*) AS n FROM sizes')).toEqual([{ n: 0 }]); // no initial sizes
+    expect(await executor.select('PRAGMA foreign_key_check')).toEqual([]);
   });
 
   it('seeds the initial model types and categories (D-25)', async () => {
@@ -75,8 +100,8 @@ describe('migrations', () => {
 
     const second = await runMigrations(executor, MIGRATIONS, testLogger);
 
-    expect(second).toEqual({ fromVersion: 2, toVersion: 2 });
-    expect(await readSchemaVersion(executor)).toBe(2);
+    expect(second).toEqual({ fromVersion: 3, toVersion: 3 });
+    expect(await readSchemaVersion(executor)).toBe(3);
   });
 
   it('enables foreign keys and WAL on the connection', async () => {
@@ -95,7 +120,7 @@ describe('migrations', () => {
     const error = await appErrorOf(runMigrations(executor, MIGRATIONS, testLogger));
 
     expect(error.code).toBe('DB_SCHEMA_TOO_NEW');
-    expect(error.details).toEqual({ databaseVersion: 99, supportedVersion: 2 });
+    expect(error.details).toEqual({ databaseVersion: 99, supportedVersion: 3 });
     expect(await readSchemaVersion(executor)).toBe(99);
   });
 
@@ -103,14 +128,14 @@ describe('migrations', () => {
     const executor = withErrorMapping(db.open());
     const broken: Migration[] = [
       ...MIGRATIONS,
-      { version: 3, name: '0003_broken', sql: 'CREATE TABLE half_done (id TEXT) STRICT; SELECT * FROM missing_table;' },
+      { version: 4, name: '0004_broken', sql: 'CREATE TABLE half_done (id TEXT) STRICT; SELECT * FROM missing_table;' },
     ];
 
     const error = await appErrorOf(runMigrations(executor, broken, testLogger));
 
     expect(error.code).toBe('DB_MIGRATION_FAILED');
-    expect(error.details).toEqual({ version: 3, name: '0003_broken' });
-    expect(await readSchemaVersion(executor)).toBe(2);
+    expect(error.details).toEqual({ version: 4, name: '0004_broken' });
+    expect(await readSchemaVersion(executor)).toBe(3);
     expect(await executor.select("SELECT name FROM sqlite_master WHERE name = 'half_done'")).toEqual([]);
   });
 
