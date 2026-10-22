@@ -2,11 +2,13 @@ import type { Result } from '../shared/Result';
 import type { IsoDateTime } from '../shared/time';
 import type { Client, ClientInput, ClientStatus } from '../domain/clients/Client';
 import type { LookupItem } from '../domain/lookups/LookupItem';
-import type { IntegrityReport } from '../domain/grading/integrity';
+import type { BlockingIssue, IntegrityReport } from '../domain/grading/integrity';
 import type { GradingIssue, GradingRulesInput, GradingWarning, SizeRef, Transition } from '../domain/grading/rules';
 import type { Model, ModelInput, NewModelInput } from '../domain/models/Model';
 import type { ModelParameter, ParameterInput } from '../domain/parameters/ModelParameter';
 import type { DictionaryEntry, DictionaryEntryInput } from '../domain/parameters/ParameterDictionary';
+import type { CalculationMode } from '../domain/workingTable/overrideRules';
+import type { WorkingTableCell } from '../domain/workingTable/WorkingTableCell';
 import type { Season, SeasonInput } from '../domain/seasons/Season';
 import type { RemovalOutcome, Size, SizeInput } from '../domain/sizes/Size';
 import type { SizeSet, SizeSetInput } from '../domain/sizes/SizeSet';
@@ -210,6 +212,60 @@ export interface GradingRuleUseCases {
   save(parameterId: string, input: GradingRulesInput): Promise<Result<ParameterGrading>>;
 }
 
+export interface WorkingTableParameter {
+  readonly id: string;
+  readonly letter: string;
+  readonly name: string;
+}
+
+/** What the working table tab shows (docs/02-ui-spec.md §8.7). */
+export interface WorkingTableView {
+  /** Columns: active model sizes in model order. */
+  readonly sizes: readonly (SizeRef & { readonly modelSizeId: string })[];
+  readonly baseSizeId: string | null;
+  /** Rows: parameters that are not removed, in order. */
+  readonly parameters: readonly WorkingTableParameter[];
+  /** Cells of active parameters × active sizes; hidden cells of inactive sizes are not included (D-19). */
+  readonly cells: readonly WorkingTableCell[];
+  readonly lastCalculatedAt: IsoDateTime | null;
+  /** Active parameter × active size without a cell – "the table is not up to date". */
+  readonly missingCells: number;
+  /** Manually edited visible cells – shown in the "reset and calculate" confirmation (BR-10). */
+  readonly manualCount: number;
+}
+
+export interface ParameterProblem<T> extends WorkingTableParameter {
+  readonly items: readonly T[];
+}
+
+/** Result of a calculation (docs/02-ui-spec.md §8.7 messages). */
+export interface CalculationSummary {
+  /** BR-08d checks 1–3: nothing was calculated. */
+  readonly blocking: readonly BlockingIssue[];
+  /** Cells whose final value was written by the calculation. */
+  readonly updated: number;
+  /** "calculate": manual values kept (computed value updated). */
+  readonly manualKept: number;
+  /** "reset": manual values overwritten. */
+  readonly manualOverwritten: number;
+  /** Parameters not calculated; their cells did not change. */
+  readonly failed: readonly ParameterProblem<GradingIssue>[];
+  /** Calculated with warnings (D-15). */
+  readonly warnings: readonly ParameterProblem<GradingWarning>[];
+}
+
+export interface WorkingTableUseCases {
+  get(modelId: string): Promise<Result<WorkingTableView>>;
+  /** "calculate" keeps manual values, "reset" overwrites them (BR-10, D-26). One transaction. */
+  calculate(modelId: string, mode: CalculationMode): Promise<Result<CalculationSummary>>;
+  /** "Recalculate parameter" (docs/02-ui-spec.md §8.6) – the "calculate" rules for one parameter. */
+  calculateParameter(parameterId: string): Promise<Result<CalculationSummary>>;
+  /** BR-12: sets the final value and marks the cell as manually edited. */
+  editCell(cellId: string, finalValue: number): Promise<Result<WorkingTableCell>>;
+  /** BR-12: back to the computed value. */
+  revertCell(cellId: string): Promise<Result<WorkingTableCell>>;
+}
+
 export interface DashboardSummary {
   readonly activeClientCount: number;
   readonly openModelCount: number;
@@ -232,5 +288,6 @@ export interface UseCases {
   readonly parameterDictionary: ParameterDictionaryUseCases;
   readonly parameters: ParameterUseCases;
   readonly gradingRules: GradingRuleUseCases;
+  readonly workingTable: WorkingTableUseCases;
   readonly dashboard: DashboardUseCases;
 }

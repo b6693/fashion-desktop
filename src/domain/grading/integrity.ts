@@ -40,6 +40,15 @@ export interface IntegrityReport {
   readonly ready: boolean;
 }
 
+/** BR-08d checks 1–3: without them nothing can be calculated. */
+export const sizeBlockingIssues = (activeSizes: readonly SizeRef[], baseSizeId: string | null): BlockingIssue[] => {
+  const blocking: BlockingIssue[] = [];
+  if (activeSizes.length === 0) blocking.push({ code: 'no_active_sizes' });
+  if (baseSizeId === null) blocking.push({ code: 'no_base_size' });
+  else if (!activeSizes.some((s) => s.id === baseSizeId)) blocking.push({ code: 'base_size_inactive' });
+  return blocking;
+};
+
 export const checkIntegrity = (input: {
   /** Active model sizes in model order. */
   readonly activeSizes: readonly SizeRef[];
@@ -49,10 +58,7 @@ export const checkIntegrity = (input: {
   /** Every size, for range bounds outside the model (D-15). */
   readonly sizes: ReadonlyMap<string, SizeRef>;
 }): IntegrityReport => {
-  const blocking: BlockingIssue[] = [];
-  if (input.activeSizes.length === 0) blocking.push({ code: 'no_active_sizes' });
-  if (input.baseSizeId === null) blocking.push({ code: 'no_base_size' });
-  else if (!input.activeSizes.some((s) => s.id === input.baseSizeId)) blocking.push({ code: 'base_size_inactive' });
+  const blocking = sizeBlockingIssues(input.activeSizes, input.baseSizeId);
   if (input.parameters.length === 0) blocking.push({ code: 'no_parameters' });
 
   const transitions = transitionsOf(input.activeSizes);

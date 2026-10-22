@@ -9,6 +9,7 @@ import type { Season } from '../../domain/seasons/Season';
 import type { ModelParameter } from '../../domain/parameters/ModelParameter';
 import type { DictionaryEntry } from '../../domain/parameters/ParameterDictionary';
 import type { ModelSize } from '../../domain/sizes/ModelSize';
+import type { WorkingTableCell } from '../../domain/workingTable/WorkingTableCell';
 import { sameSize, type Size, type SizeType } from '../../domain/sizes/Size';
 import type { SizeSet, SizeSetItem } from '../../domain/sizes/SizeSet';
 import type { ApplicationSetting, ApplicationSettingsRepository } from '../../ports/repositories/ApplicationSettingsRepository';
@@ -31,6 +32,7 @@ import type {
   SizeSetRepository,
   SizeWithUsage,
 } from '../../ports/repositories/SizeRepository';
+import type { WorkingTableRepository } from '../../ports/repositories/WorkingTableRepository';
 import type { Repositories, UnitOfWork } from '../../ports/UnitOfWork';
 import type { Clock } from '../../ports/services/Clock';
 import type { DatabaseDiagnostics, DatabaseInfo } from '../../ports/services/DatabaseDiagnostics';
@@ -52,6 +54,7 @@ export interface Tables {
   parameters: Map<string, ModelParameter>;
   rangeRules: Map<string, RangeGradingRule>;
   manualRules: Map<string, ManualGradingRule>;
+  workingTable: Map<string, WorkingTableCell>;
 }
 
 export const emptyTables = (): Tables => ({
@@ -69,7 +72,13 @@ export const emptyTables = (): Tables => ({
   parameters: new Map(),
   rangeRules: new Map(),
   manualRules: new Map(),
+  workingTable: new Map(),
 });
+
+/** ON DELETE CASCADE of working table cells. */
+const deleteCellsWhere = (t: Tables, match: (c: WorkingTableCell) => boolean) => {
+  for (const c of [...t.workingTable.values()]) if (match(c)) t.workingTable.delete(c.id);
+};
 
 /** ON DELETE CASCADE of a parameter's rules. */
 const deleteRulesOf = (t: Tables, parameterId: string) => {
@@ -211,6 +220,7 @@ class ModelRepo implements ModelRepository {
     this.t.models.delete(id);
     // ON DELETE CASCADE
     for (const s of [...this.t.modelSizes.values()]) if (s.modelId === id) this.t.modelSizes.delete(s.id);
+    deleteCellsWhere(this.t, (c) => c.modelId === id);
     for (const p of [...this.t.parameters.values()]) {
       if (p.modelId !== id) continue;
       this.t.parameters.delete(p.id);
@@ -354,6 +364,7 @@ class ModelSizeRepo implements ModelSizeRepository {
   }
   async delete(id: string) {
     this.t.modelSizes.delete(id);
+    deleteCellsWhere(this.t, (c) => c.modelSizeId === id);
   }
 }
 
@@ -402,6 +413,7 @@ class ParameterRepo implements ParameterRepository {
   async delete(id: string) {
     this.t.parameters.delete(id);
     deleteRulesOf(this.t, id);
+    deleteCellsWhere(this.t, (c) => c.modelParameterId === id);
   }
 }
 
@@ -426,6 +438,22 @@ class GradingRuleRepo implements GradingRuleRepository {
   }
 }
 
+class WorkingTableRepo implements WorkingTableRepository {
+  constructor(private readonly t: Tables) {}
+  async listByModel(modelId: string) {
+    return [...this.t.workingTable.values()].filter((c) => c.modelId === modelId);
+  }
+  async get(id: string) {
+    return this.t.workingTable.get(id) ?? null;
+  }
+  async insert(cell: WorkingTableCell) {
+    this.t.workingTable.set(cell.id, cell);
+  }
+  async update(cell: WorkingTableCell) {
+    this.t.workingTable.set(cell.id, cell);
+  }
+}
+
 export const createInMemoryRepositories = (t: Tables): Repositories => ({
   applicationSettings: new SettingsRepo(t),
   clients: new ClientRepo(t),
@@ -439,6 +467,7 @@ export const createInMemoryRepositories = (t: Tables): Repositories => ({
   parameterDictionary: new DictionaryRepo(t),
   parameters: new ParameterRepo(t),
   gradingRules: new GradingRuleRepo(t),
+  workingTable: new WorkingTableRepo(t),
 });
 
 /** Transactional in-memory UnitOfWork: work runs on a copy that replaces the tables only on success. */

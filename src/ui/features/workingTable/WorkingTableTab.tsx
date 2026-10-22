@@ -1,0 +1,113 @@
+import { useCallback, useState } from 'react';
+import type { CalculationSummary, WorkingTableView } from '../../../application/UseCases';
+import type { CalculationMode } from '../../../domain/workingTable/overrideRules';
+import type { WorkingTableCell } from '../../../domain/workingTable/WorkingTableCell';
+import type { Result } from '../../../shared/Result';
+import { ConfirmDialog } from '../../components/Dialog';
+import { ActionError, EmptyView, ErrorView, LoadingView } from '../../components/StatusViews';
+import { useToast } from '../../components/Toast';
+import { he } from '../../i18n/he';
+import { errorMessage } from '../../lib/errorMessages';
+import { formatDateTime } from '../../lib/format';
+import { useAsyncResult } from '../../lib/useAsyncResult';
+import { useSubmit } from '../../lib/useSubmit';
+import { useUseCases } from '../../ServicesProvider';
+import { fill } from '../labels';
+import { CalculationReport } from './CalculationReport';
+import { WorkingTableGrid } from './WorkingTableGrid';
+
+const t = he.workingTable;
+
+/**
+ * Model card → Working table tab (docs/02-ui-spec.md §8.7; BR-09–BR-12). Two calculation actions only –
+ * "calculate" and "reset and calculate" (D-26); the view reloads after every action.
+ */
+export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
+  const useCases = useUseCases();
+  const toast = useToast();
+  const load = useCallback(() => useCases.workingTable.get(modelId), [useCases, modelId]);
+  const { state, reload } = useAsyncResult(load);
+  const action = useSubmit();
+  const [summary, setSummary] = useState<CalculationSummary | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  // After an action the table is re-read in place, so the grid (and keyboard focus) is not replaced by a loading state.
+  const [fresh, setFresh] = useState<WorkingTableView | null>(null);
+  const refresh = async () => {
+    const result = await useCases.workingTable.get(modelId);
+    if (result.ok) setFresh(result.value);
+  };
+
+  const calculate = async (mode: CalculationMode) => {
+    const result = await action.submit(() => useCases.workingTable.calculate(modelId, mode));
+    setConfirmReset(false);
+    if (!result?.ok) return;
+    setSummary(result.value);
+    if (result.value.blocking.length === 0) {
+      toast(mode === 'reset' ? t.resetDone : fill(t.calculated, { updated: result.value.updated, kept: result.value.manualKept }));
+    }
+    await refresh();
+  };
+
+  /** Edits and reverts reload the view; returns whether it succeeded so the grid can close the editor. */
+  const change = async (work: () => Promise<Result<WorkingTableCell>>, message: string) => {
+    const result = await action.submit(work);
+    if (!result?.ok) return false;
+    toast(message);
+    await refresh();
+    return true;
+  };
+
+  if (state.status === 'loading') return <LoadingView />;
+  if (state.status === 'error') return <ErrorView error={state.error} onRetry={reload} />;
+  const view = fresh ?? state.value;
+  if (view.parameters.length === 0) return <EmptyView message={t.noParameters} />;
+  if (view.sizes.length === 0) return <EmptyView message={t.noSizes} />;
+  const calculatedOnce = view.cells.length > 0;
+
+  return (
+    <section aria-label={t.title}>
+      <div className="toolbar">
+        <button type="button" className="button" onClick={() => calculate('calculate')} disabled={action.submitting}>
+          {action.submitting ? t.calculating : t.calculate}
+        </button>
+        <button type="button" className="button button--secondary" onClick={() => setConfirmReset(true)} disabled={action.submitting || !calculatedOnce}>
+          {t.reset}
+        </button>
+        {view.lastCalculatedAt && (
+          <span className="muted">
+            {t.lastCalculated} <bdi dir="ltr">{formatDateTime(view.lastCalculatedAt)}</bdi>
+          </span>
+        )}
+      </div>
+      {!confirmReset && <ActionError error={action.error} />}
+      {summary && <CalculationReport summary={summary} />}
+      {!calculatedOnce ? (
+        <EmptyView message={t.notCalculated} />
+      ) : (
+        <>
+          {view.missingCells > 0 && <p className="notice">{fill(t.notUpToDate, { count: view.missingCells })}</p>}
+          <WorkingTableGrid
+            view={view}
+            busy={action.submitting}
+            onEdit={(cell, value) => change(() => useCases.workingTable.editCell(cell.id, value), t.edited)}
+            onRevert={(cell) => change(() => useCases.workingTable.revertCell(cell.id), t.reverted)}
+          />
+        </>
+      )}
+      {confirmReset && (
+        <ConfirmDialog
+          title={t.resetTitle}
+          message={view.manualCount > 0 ? fill(t.resetConfirm, { count: view.manualCount }) : t.resetConfirmNone}
+          confirmLabel={t.reset}
+          busy={action.submitting}
+          error={action.error ? errorMessage(action.error) : null}
+          onCancel={() => {
+            setConfirmReset(false);
+            action.clearError();
+          }}
+          onConfirm={() => void calculate('reset')}
+        />
+      )}
+    </section>
+  );
+};

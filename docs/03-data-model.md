@@ -413,6 +413,7 @@ application_settings, backup_history (עצמאיות)
 - **FK:** `model_id → models ON DELETE CASCADE`; `(model_parameter_id, model_id) → model_parameters(id, model_id) ON DELETE CASCADE`; `(model_size_id, model_id) → model_sizes(id, model_id) ON DELETE CASCADE`; `last_version_id → measurement_versions ON DELETE SET NULL`.
 - **Indexes:** `model_id`.
 - **Unique:** `(model_parameter_id, model_size_id)`.
+- **שלבים:** `correction_type`, `correction_note`, `last_version_id` מתווספים בשלב 5 (תיקונים וגרסאות); שאר העמודות – שלב 4.
 - **מחיקה:** נמחק בשרשור עם הפרמטר / מידת הדגם (נתוני עבודה בלבד).
 - **עדכון:** לפי BR-10 (חישוב), BR-12 (עריכה ידנית), BR-14/15 (תיקונים).
 - **לא נשמר:** אות, שם פרמטר, שם מידה, סדר – JOIN. צבע תיקון – נגזר מ-`correction_type`.

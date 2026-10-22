@@ -12,6 +12,7 @@ import { makeDictionaryUseCases } from './parameters/dictionaryUseCases';
 import { makeGradingRuleUseCases } from './parameters/gradingRuleUseCases';
 import { makeParameterUseCases } from './parameters/parameterUseCases';
 import { makeSeasonUseCases } from './seasons/seasonUseCases';
+import { makeWorkingTableUseCases } from './workingTable/workingTableUseCases';
 import { makeModelSizeUseCases } from './sizes/modelSizeUseCases';
 import { makeSizeSetUseCases } from './sizes/sizeSetUseCases';
 import { makeSizeUseCases } from './sizes/sizeUseCases';
@@ -45,5 +46,6 @@ export const createUseCases = (deps: UseCaseDeps): UseCases => ({
   parameterDictionary: makeDictionaryUseCases(deps),
   parameters: makeParameterUseCases(deps),
   gradingRules: makeGradingRuleUseCases(deps),
+  workingTable: makeWorkingTableUseCases(deps),
   dashboard: makeDashboardUseCases(deps),
 });

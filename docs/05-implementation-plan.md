@@ -113,9 +113,11 @@ src/ui/features/<x>/, src/ui/pages/
 
 **מטרה:** מנוע דירוג טהור ב-TypeScript, חישוב טבלת עבודה, כללי דריסה, עריכה ידנית.
 
-**קבצים צפויים:** `src/domain/grading/engine.ts`, `src/domain/workingTable/overrideRules.ts` (+ בדיקות יחידה); `0005_working_table.sql`; `WorkingTableRepository` + `SqliteWorkingTableRepository`; `src/application/workingTable/{calculateWorkingTable,editCellValue,revertCellToComputed}.ts`; לשונית טבלת עבודה.
+**קבצים צפויים:** `src/domain/grading/engine.ts`, `src/domain/workingTable/{WorkingTableCell,overrideRules}.ts` (+ בדיקות יחידה); `0005_working_table.sql`; `WorkingTableRepository` + `SqliteWorkingTableRepository`; `src/application/workingTable/workingTableUseCases.ts` (`get`, `calculate` במצב `calculate` / `reset`, `calculateParameter`, `editCell`, `revertCell`); לשונית טבלת עבודה; כפתור "חישוב מחדש לפרמטר" בלשונית חוקי דירוג.
 
-**תלויות:** שלב 3. החלטות: D-15, D-16 – הוכרעו; D-26.
+ערך ידני בתא – מספר, לא שלילי (כמו ערך בסיס). "הטבלה אינה מעודכנת" – כשיש פרמטר × מידה פעילים ללא תא. סימון "נערך ידנית" – אייקון וגופן נטוי, לא צבע (אפור / צהוב שמורים לתיקונים).
+
+**תלויות:** שלב 3. החלטות: D-15, D-16, D-26 – הוכרעו. שדות התיקון בטבלת העבודה (`correction_type`, `correction_note`) ו-`last_version_id` מתווספים בשלב 5 יחד עם התיקונים והגרסאות (D-05).
 
 **בדיקות:** כל בדיקות המנוע ב-`.claude/rules/testing.md` (Vitest, ללא מסד, בסביבת node ובסביבת דפדפן); כללי דריסה; שגיאה בפרמטר אחד אינה עוצרת אחרים; ה-use case רץ ב-UnitOfWork; AT-06 עד AT-13.
 

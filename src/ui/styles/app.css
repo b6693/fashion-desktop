@@ -785,3 +785,69 @@ a.button {
 .integrity-issue {
   color: var(--color-fail-text);
 }
+
+/* Stage 4 – working table */
+
+.working-table-wrap {
+  overflow-x: auto;
+  margin-block: 0.75rem;
+}
+
+.working-table {
+  border-collapse: collapse;
+  background: var(--color-surface);
+}
+
+.working-table th,
+.working-table td {
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--color-border);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.working-table tbody th {
+  text-align: start;
+  font-weight: 500;
+}
+
+.working-table .column--base {
+  background: var(--color-bg);
+  font-weight: 700;
+}
+
+.cell-button {
+  inline-size: 100%;
+  min-inline-size: 4rem;
+  padding: 0.2rem 0.3rem;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: text;
+}
+
+/* The selected cell is visible after a mouse click too, not only with the keyboard. */
+.cell-button:focus {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
+  background: #e9e2f5;
+}
+
+/* Not yellow or grey – those colours mark corrections (stage 5). */
+.cell--manual .cell-button {
+  font-style: italic;
+  font-weight: 600;
+}
+
+.manual-mark {
+  margin-inline-start: 0.25rem;
+  color: var(--color-brand);
+}
+
+.cell--empty {
+  color: var(--color-muted);
+}
+
+.cell--editing .number-input {
+  inline-size: 5rem;
+}

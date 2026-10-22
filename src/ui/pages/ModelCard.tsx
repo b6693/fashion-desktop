@@ -10,6 +10,7 @@ import { BaseValuesTab } from '../features/parameters/BaseValuesTab';
 import { GradingRulesTab } from '../features/parameters/GradingRulesTab';
 import { ParametersTab } from '../features/parameters/ParametersTab';
 import { ModelSizesTab } from '../features/sizes/ModelSizesTab';
+import { WorkingTableTab } from '../features/workingTable/WorkingTableTab';
 import { he } from '../i18n/he';
 import { errorMessage } from '../lib/errorMessages';
 import { useAsyncResult } from '../lib/useAsyncResult';
@@ -19,7 +20,7 @@ import { useUseCases } from '../ServicesProvider';
 
 const t = he.models;
 
-// docs/02-ui-spec.md §8 – all twelve tabs are listed; stage 3: general, sizes, parameters, base size, grading rules.
+// docs/02-ui-spec.md §8 – all twelve tabs are listed; stage 4 adds the working table.
 const TABS = [
   'general',
   'files',
@@ -35,7 +36,7 @@ const TABS = [
   'timeEntries',
 ] as const;
 type Tab = (typeof TABS)[number];
-const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'sizes', 'parameters', 'baseSize', 'gradingRules']);
+const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'sizes', 'parameters', 'baseSize', 'gradingRules', 'workingTable']);
 
 /** Model card (docs/02-ui-spec.md §8): header, actions (archive / delete – D-23) and the tabs built so far. */
 export const ModelCardPage = () => {
@@ -115,6 +116,7 @@ export const ModelCardPage = () => {
         {tab === 'parameters' && <ParametersTab modelId={model.id} />}
         {tab === 'baseSize' && <BaseValuesTab model={model} />}
         {tab === 'gradingRules' && <GradingRulesTab modelId={model.id} />}
+        {tab === 'workingTable' && <WorkingTableTab modelId={model.id} />}
       </div>
 
       {confirmDelete && (

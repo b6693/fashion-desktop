@@ -10,7 +10,7 @@ import { decimalText, parseDecimal } from '../../lib/numbers';
 import { useSubmit } from '../../lib/useSubmit';
 import { useUseCases } from '../../ServicesProvider';
 import { fill } from '../labels';
-import { warningMessage } from './gradingMessages';
+import { blockingMessage, issueMessage, warningMessage } from './gradingMessages';
 import { RangeRowsEditor, type RangeRowState } from './RangeRowsEditor';
 
 const t = he.grading;
@@ -46,6 +46,7 @@ export const GradingRuleEditor = ({
     Object.fromEntries(grading.manual.map((r) => [pairKey(r.fromSizeId, r.toSizeId), decimalText(r.increment)])),
   );
   const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
+  const [recalcProblems, setRecalcProblems] = useState<readonly string[]>([]);
 
   const labelOf = new Map(overview.sizes.map((s) => [s.id, s.label]));
   const current = new Set(overview.transitions.map((tr) => pairKey(tr.from.id, tr.to.id)));
@@ -57,6 +58,16 @@ export const GradingRuleEditor = ({
     const value = parseDecimal(text);
     if (value === 'invalid') found[key] = he.fieldErrors.invalid_number;
     return value === 'invalid' ? null : value;
+  };
+
+  const recalculate = async () => {
+    const result = await submit(() => useCases.workingTable.calculateParameter(parameter.id));
+    if (!result?.ok) return;
+    const failure = result.value.failed[0] ?? null;
+    if (result.value.blocking.length === 0 && failure === null) {
+      toast(fill(he.workingTable.parameterRecalculated, { updated: result.value.updated, kept: result.value.manualKept }));
+    }
+    setRecalcProblems([...result.value.blocking.map(blockingMessage), ...(failure ? failure.items.map(issueMessage) : [])]);
   };
 
   const onSubmit = async (event: FormEvent) => {
@@ -165,10 +176,20 @@ export const GradingRuleEditor = ({
             ))}
           </ul>
         )}
+        {recalcProblems.length > 0 && (
+          <ul className="banner banner--fail warning-list" role="alert">
+            {recalcProblems.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        )}
         {error?.code !== 'VALIDATION_FAILED' && <ActionError error={error} />}
         <div className="form-actions">
           <button type="submit" className="button" disabled={submitting}>
             {submitting ? he.app.saving : he.app.save}
+          </button>
+          <button type="button" className="button button--secondary" onClick={() => void recalculate()} disabled={submitting}>
+            {he.workingTable.recalculateParameter}
           </button>
           <button type="button" className="button button--secondary" onClick={onClose}>
             {he.app.close}

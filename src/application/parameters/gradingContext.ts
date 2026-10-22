@@ -15,6 +15,8 @@ export interface GradingContext {
   readonly sizes: ReadonlyMap<string, SizeRef & { readonly isActive: boolean }>;
   /** Active model sizes in model order. */
   readonly activeSizes: readonly SizeRef[];
+  /** size id → model size id of the active sizes (working table cells point at model sizes). */
+  readonly modelSizeIdOf: ReadonlyMap<string, string>;
   readonly transitions: readonly Transition[];
   readonly parameters: readonly ModelParameter[];
   readonly rules: Readonly<Record<string, ParameterRules>>;
@@ -27,13 +29,13 @@ export const loadGradingContext = async (repos: Repositories, modelId: string): 
   if (summary === null) throw notFound('model', modelId);
   const allSizes = await repos.sizes.list();
   const sizes = new Map(allSizes.map((s) => [s.id as string, { id: s.id, label: s.label, generalOrder: s.sortOrder, isActive: s.isActive }]));
-  const activeSizes = (await repos.modelSizes.listByModel(modelId))
-    .filter((s) => s.isActive)
-    .map((s) => ({ id: s.sizeId, label: s.label, generalOrder: s.generalOrder }));
+  const activeModelSizes = (await repos.modelSizes.listByModel(modelId)).filter((s) => s.isActive);
+  const activeSizes = activeModelSizes.map((s) => ({ id: s.sizeId, label: s.label, generalOrder: s.generalOrder }));
   return {
     model: toModel(summary),
     sizes,
     activeSizes,
+    modelSizeIdOf: new Map(activeModelSizes.map((s) => [s.sizeId as string, s.id as string])),
     transitions: transitionsOf(activeSizes),
     parameters: await repos.parameters.listByModel(modelId),
     rules: await repos.gradingRules.listByModel(modelId),

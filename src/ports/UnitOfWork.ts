@@ -6,6 +6,7 @@ import type { ModelRepository } from './repositories/ModelRepository';
 import type { ParameterDictionaryRepository, ParameterRepository } from './repositories/ParameterRepository';
 import type { SeasonRepository } from './repositories/SeasonRepository';
 import type { ModelSizeRepository, SizeRepository, SizeSetRepository } from './repositories/SizeRepository';
+import type { WorkingTableRepository } from './repositories/WorkingTableRepository';
 
 /** All repositories available inside one transaction. Grows stage by stage. */
 export interface Repositories {
@@ -21,6 +22,7 @@ export interface Repositories {
   readonly parameterDictionary: ParameterDictionaryRepository;
   readonly parameters: ParameterRepository;
   readonly gradingRules: GradingRuleRepository;
+  readonly workingTable: WorkingTableRepository;
 }
 
 export interface UnitOfWork {

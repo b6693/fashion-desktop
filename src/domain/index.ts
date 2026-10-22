@@ -11,3 +11,6 @@ export * from './parameters/ModelParameter';
 export * from './grading/rules';
 export * from './grading/precision';
 export * from './grading/integrity';
+export * from './grading/engine';
+export * from './workingTable/WorkingTableCell';
+export * from './workingTable/overrideRules';

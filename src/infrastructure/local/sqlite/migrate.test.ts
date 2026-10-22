@@ -23,15 +23,15 @@ describe('migrations', () => {
   });
   afterEach(() => db.cleanup());
 
-  it('brings an empty database to the latest version (4) with the stage 0–3 tables', async () => {
+  it('brings an empty database to the latest version (5) with the stage 0–4 tables', async () => {
     const executor = withErrorMapping(db.open());
     await configureConnection(executor);
 
     const outcome = await runMigrations(executor, MIGRATIONS, testLogger);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(4);
-    expect(outcome).toEqual({ fromVersion: 0, toVersion: 4 });
-    expect(await readSchemaVersion(executor)).toBe(4);
+    expect(LATEST_SCHEMA_VERSION).toBe(5);
+    expect(outcome).toEqual({ fromVersion: 0, toVersion: 5 });
+    expect(await readSchemaVersion(executor)).toBe(5);
     const tables = await executor.select<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     );
@@ -50,6 +50,7 @@ describe('migrations', () => {
       'size_set_items',
       'size_sets',
       'sizes',
+      'working_table_values',
     ]);
     expect(await executor.select('PRAGMA foreign_key_check')).toEqual([]);
   });
@@ -96,10 +97,19 @@ describe('migrations', () => {
       "INSERT INTO sizes (id, label, sort_order, size_type, is_active, created_at, updated_at) VALUES ('z1', '6', 1, 'numeric', 1, 'x', 'x')",
     );
 
-    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 3, toVersion: 4 });
+    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 3, toVersion: LATEST_SCHEMA_VERSION });
     expect(await executor.select('SELECT label FROM sizes')).toEqual([{ label: '6' }]);
     expect(await executor.select('SELECT COUNT(*) AS n FROM parameter_dictionary')).toEqual([{ n: 0 }]); // no initial entries
     expect(await executor.select('PRAGMA foreign_key_check')).toEqual([]);
+  });
+
+  it('upgrades a stage 3 database (version 4): the working table starts empty', async () => {
+    const executor = withErrorMapping(db.open());
+    await configureConnection(executor);
+    await runMigrations(executor, MIGRATIONS.slice(0, 4), testLogger);
+
+    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 4, toVersion: 5 });
+    expect(await executor.select('SELECT COUNT(*) AS n FROM working_table_values')).toEqual([{ n: 0 }]);
   });
 
   it('seeds the initial model types and categories (D-25)', async () => {
