@@ -8,6 +8,11 @@ import { SqliteUnitOfWork } from './SqliteUnitOfWork';
 import { SqliteClientRepository } from './repositories/SqliteClientRepository';
 import { SqliteLookupRepository } from './repositories/SqliteLookupRepository';
 import { SqliteModelRepository } from './repositories/SqliteModelRepository';
+import {
+  SqliteGradingRuleRepository,
+  SqliteParameterDictionaryRepository,
+  SqliteParameterRepository,
+} from './repositories/SqliteParameterRepository';
 import { SqliteSeasonRepository } from './repositories/SqliteSeasonRepository';
 import { SqliteModelSizeRepository, SqliteSizeRepository, SqliteSizeSetRepository } from './repositories/SqliteSizeRepository';
 import { configureConnection } from './connection';
@@ -28,6 +33,9 @@ export const createRepositories = (executor: SqlExecutor): Repositories => ({
   sizes: new SqliteSizeRepository(executor),
   sizeSets: new SqliteSizeSetRepository(executor),
   modelSizes: new SqliteModelSizeRepository(executor),
+  parameterDictionary: new SqliteParameterDictionaryRepository(executor),
+  parameters: new SqliteParameterRepository(executor),
+  gradingRules: new SqliteGradingRuleRepository(executor),
 });
 
 export interface OpenedDatabase {

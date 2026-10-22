@@ -1,7 +1,9 @@
 import type { ApplicationSettingsRepository } from './repositories/ApplicationSettingsRepository';
 import type { ClientRepository } from './repositories/ClientRepository';
 import type { ModelCategoryRepository, ModelTypeRepository } from './repositories/LookupRepository';
+import type { GradingRuleRepository } from './repositories/GradingRuleRepository';
 import type { ModelRepository } from './repositories/ModelRepository';
+import type { ParameterDictionaryRepository, ParameterRepository } from './repositories/ParameterRepository';
 import type { SeasonRepository } from './repositories/SeasonRepository';
 import type { ModelSizeRepository, SizeRepository, SizeSetRepository } from './repositories/SizeRepository';
 
@@ -16,6 +18,9 @@ export interface Repositories {
   readonly sizes: SizeRepository;
   readonly sizeSets: SizeSetRepository;
   readonly modelSizes: ModelSizeRepository;
+  readonly parameterDictionary: ParameterDictionaryRepository;
+  readonly parameters: ParameterRepository;
+  readonly gradingRules: GradingRuleRepository;
 }
 
 export interface UnitOfWork {

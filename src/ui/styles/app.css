@@ -711,3 +711,77 @@ a.button {
   border-style: dashed;
   color: var(--color-muted);
 }
+
+/* Stage 3 – parameters, base values, grading rules, integrity check */
+
+.parameter-letter {
+  font-weight: 700;
+  color: var(--color-brand);
+}
+
+.number-input {
+  inline-size: 7rem;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+  text-align: end;
+}
+
+.number-input[aria-invalid='true'] {
+  border-color: var(--color-fail-text);
+}
+
+.table--compact td,
+.table--compact th {
+  padding-block: 0.25rem;
+}
+
+.table--compact select,
+.table--compact input:not(.number-input) {
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+
+.badge--ok {
+  background: var(--color-ok-bg);
+  color: var(--color-ok-text);
+}
+
+.badge--missing {
+  background: var(--color-fail-bg);
+  color: var(--color-fail-text);
+}
+
+.badge--warning {
+  background: var(--color-notice-bg);
+  color: var(--color-text);
+}
+
+.row--selected td {
+  background: var(--color-bg);
+}
+
+.grading-editor {
+  margin-block: 1rem;
+}
+
+.warning-list {
+  padding-inline-start: 1.5rem;
+}
+
+.integrity {
+  margin-block-start: 1.25rem;
+}
+
+.integrity-list,
+.integrity-list ul {
+  margin-block: 0.25rem;
+  padding-inline-start: 1.25rem;
+}
+
+.integrity-issue {
+  color: var(--color-fail-text);
+}

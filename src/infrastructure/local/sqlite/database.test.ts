@@ -3,6 +3,7 @@ import type { IsoDateTime } from '../../../shared/time';
 import { createUseCases } from '../../../application/createUseCases';
 import { FakeClock, SequentialIds, silentLogger } from '../../../application/testing/fakes';
 import { openDatabase } from './openDatabase';
+import { LATEST_SCHEMA_VERSION } from './migrations';
 import { createTempDatabase, testLogger, type TempDatabase } from './testing/tempDatabase';
 
 const T1 = '2026-10-19T08:00:00.000Z' as IsoDateTime;
@@ -56,7 +57,7 @@ describe('SQLite infrastructure (node:sqlite, temporary file)', () => {
 
       const reopened = await openDatabase(db.open(), { databaseLocation: db.path, logger: testLogger });
 
-      expect(reopened.migration).toEqual({ fromVersion: 3, toVersion: 3 });
+      expect(reopened.migration).toEqual({ fromVersion: LATEST_SCHEMA_VERSION, toVersion: LATEST_SCHEMA_VERSION });
       expect((await reopened.uow.run((r) => r.applicationSettings.get('persist.check')))?.value).toBe('kept');
     });
 
@@ -135,7 +136,7 @@ describe('SQLite infrastructure (node:sqlite, temporary file)', () => {
       expect(result.ok).toBe(true);
       if (!result.ok) return;
       expect(result.value.checks.filter((c) => !c.passed)).toEqual([]);
-      expect(result.value.database).toMatchObject({ schemaVersion: 3, foreignKeysEnabled: true, journalMode: 'wal' });
+      expect(result.value.database).toMatchObject({ schemaVersion: LATEST_SCHEMA_VERSION, foreignKeysEnabled: true, journalMode: 'wal' });
     });
 
     it('passes when two checks run concurrently (React StrictMode runs effects twice in dev)', async () => {

@@ -19,7 +19,7 @@
 | תאריך בלבד | `TEXT` בפורמט `YYYY-MM-DD`. |
 | בוליאני | `INTEGER NOT NULL DEFAULT 0 CHECK (x IN (0,1))`. |
 | enum | `TEXT` + `CHECK (x IN (...))`, קוד באנגלית; תווית עברית ב-UI. |
-| מידות (ערכים) | `REAL`. דיוק ועיגול: D-16. |
+| מידות (ערכים) | `REAL`, בדיוק מלא; עיגול ל-`0.1` בתצוגה ובייצוא בלבד; ס"מ בלבד (D-16). |
 | כסף | `INTEGER` ביחידות משנה (אגורות) – `amount_minor`. מטבע: D-22. |
 | טבלאות | `STRICT`. |
 | שמות | עמודות `name` (לקוחה, עונה, דגם, רשימות ערכים): `CHECK` על אורך ועל `name = trim(name)` – ה-service מנקה רווחים, והמסד חוסם ערך שלא נוקה. |
@@ -364,7 +364,7 @@ application_settings, backup_history (עצמאיות)
 | sort_order | INTEGER | לא | |
 | notes | TEXT | לא | |
 
-- **CHECK:** `from_size_id <> to_size_id`. סדר `from < to` (לפי `sizes.sort_order`) וחפיפות – service (D-15).
+- **CHECK:** `from_size_id <> to_size_id`. סדר `from < to` (לפי `sizes.sort_order`) וזיהוי חפיפות (אזהרה, לא חסימה) – service (D-15); גבול משותף אינו חפיפה.
 - **FK:** `model_parameter_id → model_parameters ON DELETE CASCADE`; `from_size_id`, `to_size_id → sizes RESTRICT`.
 - **Indexes:** `model_parameter_id`.
 - **Unique:** `(model_parameter_id, from_size_id, to_size_id)`.

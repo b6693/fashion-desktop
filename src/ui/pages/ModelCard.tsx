@@ -6,6 +6,9 @@ import { ActionError, ErrorView, LoadingView } from '../components/StatusViews';
 import { useToast } from '../components/Toast';
 import { modelStatusLabel } from '../features/labels';
 import { ModelGeneralTab } from '../features/models/ModelGeneralTab';
+import { BaseValuesTab } from '../features/parameters/BaseValuesTab';
+import { GradingRulesTab } from '../features/parameters/GradingRulesTab';
+import { ParametersTab } from '../features/parameters/ParametersTab';
 import { ModelSizesTab } from '../features/sizes/ModelSizesTab';
 import { he } from '../i18n/he';
 import { errorMessage } from '../lib/errorMessages';
@@ -16,7 +19,7 @@ import { useUseCases } from '../ServicesProvider';
 
 const t = he.models;
 
-// docs/02-ui-spec.md §8 – all twelve tabs are listed; "general" and "sizes" exist in stage 2.
+// docs/02-ui-spec.md §8 – all twelve tabs are listed; stage 3: general, sizes, parameters, base size, grading rules.
 const TABS = [
   'general',
   'files',
@@ -32,9 +35,9 @@ const TABS = [
   'timeEntries',
 ] as const;
 type Tab = (typeof TABS)[number];
-const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'sizes']);
+const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'sizes', 'parameters', 'baseSize', 'gradingRules']);
 
-/** Model card (docs/02-ui-spec.md §8): header, actions (archive / delete – D-23), general and sizes tabs. */
+/** Model card (docs/02-ui-spec.md §8): header, actions (archive / delete – D-23) and the tabs built so far. */
 export const ModelCardPage = () => {
   const { modelId = '' } = useParams();
   const useCases = useUseCases();
@@ -109,6 +112,9 @@ export const ModelCardPage = () => {
       <div role="tabpanel" aria-label={t.tabs[tab]}>
         {tab === 'general' && <ModelGeneralTab model={model} onSaved={() => void reload()} />}
         {tab === 'sizes' && <ModelSizesTab model={model} onChanged={() => void reload()} />}
+        {tab === 'parameters' && <ParametersTab modelId={model.id} />}
+        {tab === 'baseSize' && <BaseValuesTab model={model} />}
+        {tab === 'gradingRules' && <GradingRulesTab modelId={model.id} />}
       </div>
 
       {confirmDelete && (

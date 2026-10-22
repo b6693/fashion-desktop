@@ -56,7 +56,7 @@ src-tauri/               מארח Tauri: plugins ופקודות תשתית בל�
 ## 4. גישה לנתונים
 
 - `ui` אינו מבצע שאילתות ואינו מכיר SQL. הוא קורא ל-use cases.
-- repository interfaces ב-`src/ports/repositories/`: `ClientRepository`, `SeasonRepository`, `ModelRepository`, `ModelTypeRepository`, `ModelCategoryRepository`, `SizeRepository` (באותו קובץ: `SizeSetRepository`, `ModelSizeRepository`), `ParameterRepository`, `GradingRuleRepository`, `WorkingTableRepository`, `VersionRepository`, `CorrectionRepository`, `MasterModelRepository`, `ProductFileRepository`, `PaymentRepository`, `TimeEntryRepository`, `FileReferenceRepository`.
+- repository interfaces ב-`src/ports/repositories/`: `ClientRepository`, `SeasonRepository`, `ModelRepository`, `ModelTypeRepository`, `ModelCategoryRepository`, `SizeRepository` (באותו קובץ: `SizeSetRepository`, `ModelSizeRepository`), `ParameterRepository` (באותו קובץ: `ParameterDictionaryRepository`), `GradingRuleRepository`, `WorkingTableRepository`, `VersionRepository`, `CorrectionRepository`, `MasterModelRepository`, `ProductFileRepository`, `PaymentRepository`, `TimeEntryRepository`, `FileReferenceRepository`.
 - `UnitOfWork` (ב-`ports`): `run(work: (repos) => Promise<T>): Promise<T>` – כל use case שכותב יותר מרשומה אחת רץ בתוכו.
 - ב-MVP: מימוש ב-`infrastructure/local/sqlite`. בעתיד: מימוש ב-`infrastructure/remote/http`, ללא שינוי ב-`ui`, `application`, `domain`.
 - repositories מקבלים ומחזירים ישויות domain / DTOs serializable – לא שורות SQL ולא אובייקטים של ספרייה.

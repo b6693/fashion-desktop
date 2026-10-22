@@ -94,9 +94,16 @@ src/ui/features/<x>/, src/ui/pages/
 
 **מטרה:** פרמטרים לדגם, ספריית פרמטרים, ערכי בסיס, שיטות וחוקים – הזנה ושמירה, ללא חישוב.
 
-**קבצים צפויים:** `0004_parameters_grading.sql`; `src/domain/parameters/`, `src/domain/grading/rules.ts` (ולידציות חוקים – BR-08d, טהור); `ParameterRepository`, `GradingRuleRepository` + מימושי SQLite; use cases; לשוניות פרמטרים, מידת בסיס, חוקי דירוג; ספריית פרמטרים בהגדרות.
+**קבצים צפויים:**
+- `migrations/0004_parameters_grading.sql` (parameter_dictionary, model_parameters, range_grading_rules, manual_grading_rules). ללא ערכים התחלתיים בספרייה. עמודות `source_*_parameter_id` – שלב 6.
+- `src/domain/parameters/{ParameterDictionary,ModelParameter}.ts`; `src/domain/grading/rules.ts` (ולידציה, מעברים, פתרון טווחים – D-15, ניתוח ידני – D-19), `integrity.ts` (BR-08d), `precision.ts` (עיגול לתצוגה – D-16). טהור.
+- `src/ports/repositories/ParameterRepository.ts` (`ParameterRepository`, `ParameterDictionaryRepository`), `GradingRuleRepository.ts`.
+- `src/application/parameters/` – `parameterDictionary`, `parameters` (כולל `saveBaseValues`, `checkIntegrity`), `gradingRules` (`overview`, `save` – כל חוקי הפרמטר נשמרים יחד; רק חוקי השיטה שנבחרה נשמרים).
+- `src/ui/features/parameters/` – ספריית פרמטרים בהגדרות; לשוניות פרמטרים, מידת בסיס, חוקי דירוג; בדיקת שלמות.
 
-**תלויות:** שלב 2. החלטות: D-15, D-16.
+אות כפולה – `VALIDATION_FAILED` עם `reason = duplicate_letter` ושמירה חוזרת עם `confirmDuplicateLetter` [BP §38.10]. מחיקת פרמטר בשלב 3 – מחיקה (עם חוקיו); מחיקה רכה לפרמטר שבגרסה – שלב 5.
+
+**תלויות:** שלב 2. החלטות: D-15, D-16 – הוכרעו.
 
 **בדיקות:** ולידציות domain (from לפני to, חפיפות, מעברים ידניים חסרים) ללא מסד; CRUD פרמטרים; אישור אות כפולה; בדיקת שלמות מחזירה רשימת חוסרים נכונה.
 
@@ -108,7 +115,7 @@ src/ui/features/<x>/, src/ui/pages/
 
 **קבצים צפויים:** `src/domain/grading/engine.ts`, `src/domain/workingTable/overrideRules.ts` (+ בדיקות יחידה); `0005_working_table.sql`; `WorkingTableRepository` + `SqliteWorkingTableRepository`; `src/application/workingTable/{calculateWorkingTable,editCellValue,revertCellToComputed}.ts`; לשונית טבלת עבודה.
 
-**תלויות:** שלב 3. החלטות: D-15, D-16, D-26.
+**תלויות:** שלב 3. החלטות: D-15, D-16 – הוכרעו; D-26.
 
 **בדיקות:** כל בדיקות המנוע ב-`.claude/rules/testing.md` (Vitest, ללא מסד, בסביבת node ובסביבת דפדפן); כללי דריסה; שגיאה בפרמטר אחד אינה עוצרת אחרים; ה-use case רץ ב-UnitOfWork; AT-06 עד AT-13.
 

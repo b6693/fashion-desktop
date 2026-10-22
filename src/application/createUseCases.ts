@@ -8,6 +8,9 @@ import { makeClientUseCases } from './clients/clientUseCases';
 import { makeDashboardUseCases } from './dashboard/dashboardUseCases';
 import { makeLookupUseCases } from './lookups/lookupUseCases';
 import { makeModelUseCases } from './models/modelUseCases';
+import { makeDictionaryUseCases } from './parameters/dictionaryUseCases';
+import { makeGradingRuleUseCases } from './parameters/gradingRuleUseCases';
+import { makeParameterUseCases } from './parameters/parameterUseCases';
 import { makeSeasonUseCases } from './seasons/seasonUseCases';
 import { makeModelSizeUseCases } from './sizes/modelSizeUseCases';
 import { makeSizeSetUseCases } from './sizes/sizeSetUseCases';
@@ -39,5 +42,8 @@ export const createUseCases = (deps: UseCaseDeps): UseCases => ({
   sizes: makeSizeUseCases(deps),
   sizeSets: makeSizeSetUseCases(deps),
   modelSizes: makeModelSizeUseCases(deps),
+  parameterDictionary: makeDictionaryUseCases(deps),
+  parameters: makeParameterUseCases(deps),
+  gradingRules: makeGradingRuleUseCases(deps),
   dashboard: makeDashboardUseCases(deps),
 });

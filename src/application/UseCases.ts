@@ -2,13 +2,19 @@ import type { Result } from '../shared/Result';
 import type { IsoDateTime } from '../shared/time';
 import type { Client, ClientInput, ClientStatus } from '../domain/clients/Client';
 import type { LookupItem } from '../domain/lookups/LookupItem';
+import type { IntegrityReport } from '../domain/grading/integrity';
+import type { GradingIssue, GradingRulesInput, GradingWarning, SizeRef, Transition } from '../domain/grading/rules';
 import type { Model, ModelInput, NewModelInput } from '../domain/models/Model';
+import type { ModelParameter, ParameterInput } from '../domain/parameters/ModelParameter';
+import type { DictionaryEntry, DictionaryEntryInput } from '../domain/parameters/ParameterDictionary';
 import type { Season, SeasonInput } from '../domain/seasons/Season';
 import type { RemovalOutcome, Size, SizeInput } from '../domain/sizes/Size';
 import type { SizeSet, SizeSetInput } from '../domain/sizes/SizeSet';
 import type { ClientListFilter, ClientSummary } from '../ports/repositories/ClientRepository';
 import type { LookupItemWithUsage } from '../ports/repositories/LookupRepository';
+import type { ManualGradingRule, RangeGradingRule } from '../ports/repositories/GradingRuleRepository';
 import type { ModelListFilter, ModelSummary } from '../ports/repositories/ModelRepository';
+import type { DictionaryEntryWithUsage } from '../ports/repositories/ParameterRepository';
 import type { SeasonSummary } from '../ports/repositories/SeasonRepository';
 import type { ModelSizeView, SizeSetDetail, SizeWithUsage } from '../ports/repositories/SizeRepository';
 import type { DatabaseInfo } from '../ports/services/DatabaseDiagnostics';
@@ -143,6 +149,67 @@ export interface ModelSizeUseCases {
   delete(id: string): Promise<Result<RemovalOutcome>>;
 }
 
+export interface ParameterDictionaryUseCases {
+  /** Active entries by name, unless includeInactive (settings screen). */
+  list(options?: { readonly includeInactive?: boolean }): Promise<Result<DictionaryEntryWithUsage[]>>;
+  create(input: DictionaryEntryInput): Promise<Result<DictionaryEntry>>;
+  update(id: string, input: DictionaryEntryInput): Promise<Result<DictionaryEntry>>;
+  setActive(id: string, active: boolean): Promise<Result<DictionaryEntry>>;
+  /** An entry used by parameters is deactivated instead (BR-18). */
+  delete(id: string): Promise<Result<RemovalOutcome>>;
+}
+
+export interface ParameterWriteOptions {
+  /** [BP §38.10]: a letter that already exists in the model is saved only with explicit confirmation. */
+  readonly confirmDuplicateLetter?: boolean;
+}
+
+export interface BaseValueInput {
+  readonly parameterId: string;
+  /** null clears the value. */
+  readonly baseValue: number | null;
+}
+
+/** Parameters of one model (BR-19; docs/02-ui-spec.md §8.4–8.5). */
+export interface ParameterUseCases {
+  /** Parameters that are not removed, in order. */
+  list(modelId: string): Promise<Result<ModelParameter[]>>;
+  /** A duplicate letter without confirmation fails with reason "duplicate_letter" (details: letter, parameterName). */
+  create(modelId: string, input: ParameterInput, options?: ParameterWriteOptions): Promise<Result<ModelParameter>>;
+  update(id: string, input: ParameterInput, options?: ParameterWriteOptions): Promise<Result<ModelParameter>>;
+  move(id: string, direction: 'up' | 'down'): Promise<Result<null>>;
+  /** Stage 3: always deleted with its rules; from stage 5 a parameter in a version is removed softly (BR-19). */
+  delete(id: string): Promise<Result<RemovalOutcome>>;
+  /** Saves the base values of several parameters together (docs/02-ui-spec.md §8.5). */
+  saveBaseValues(modelId: string, values: readonly BaseValueInput[]): Promise<Result<ModelParameter[]>>;
+  /** BR-08d – what is missing before calculation. */
+  checkIntegrity(modelId: string): Promise<Result<IntegrityReport>>;
+}
+
+/** One parameter with its rules and its state (docs/02-ui-spec.md §8.6). */
+export interface ParameterGrading {
+  readonly parameter: ModelParameter;
+  readonly ranges: readonly RangeGradingRule[];
+  readonly manual: readonly ManualGradingRule[];
+  readonly issues: readonly GradingIssue[];
+  readonly warnings: readonly GradingWarning[];
+}
+
+export interface GradingOverview {
+  /** Active model sizes in model order. */
+  readonly activeSizes: readonly SizeRef[];
+  readonly transitions: readonly Transition[];
+  /** Every size in general order – range bounds may lie outside the model (D-15). */
+  readonly sizes: readonly (SizeRef & { readonly isActive: boolean })[];
+  readonly parameters: readonly ParameterGrading[];
+}
+
+export interface GradingRuleUseCases {
+  overview(modelId: string): Promise<Result<GradingOverview>>;
+  /** Saves the method and the rules of one parameter together; returns its state with warnings (D-15). */
+  save(parameterId: string, input: GradingRulesInput): Promise<Result<ParameterGrading>>;
+}
+
 export interface DashboardSummary {
   readonly activeClientCount: number;
   readonly openModelCount: number;
@@ -162,5 +229,8 @@ export interface UseCases {
   readonly sizes: SizeUseCases;
   readonly sizeSets: SizeSetUseCases;
   readonly modelSizes: ModelSizeUseCases;
+  readonly parameterDictionary: ParameterDictionaryUseCases;
+  readonly parameters: ParameterUseCases;
+  readonly gradingRules: GradingRuleUseCases;
   readonly dashboard: DashboardUseCases;
 }

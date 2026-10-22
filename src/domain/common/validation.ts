@@ -14,7 +14,10 @@ export type FieldErrorCode =
   | 'not_found'
   | 'inactive'
   | 'season_not_in_client'
-  | 'base_not_in_sizes';
+  | 'base_not_in_sizes'
+  | 'invalid_number'
+  | 'negative'
+  | 'range_order';
 
 export type FieldErrors = Record<string, FieldErrorCode>;
 

@@ -6,3 +6,8 @@ export * from './lookups/LookupItem';
 export * from './sizes/Size';
 export * from './sizes/SizeSet';
 export * from './sizes/ModelSize';
+export * from './parameters/ParameterDictionary';
+export * from './parameters/ModelParameter';
+export * from './grading/rules';
+export * from './grading/precision';
+export * from './grading/integrity';

@@ -31,7 +31,9 @@ const SIZE_SELECT = `
     (SELECT COUNT(*) FROM size_set_items i WHERE i.size_id = z.id)
     + (SELECT COUNT(*) FROM model_sizes ms WHERE ms.size_id = z.id)
     + (SELECT COUNT(*) FROM models m WHERE m.base_size_id = z.id)
-    + (SELECT COUNT(*) FROM size_sets ss WHERE ss.default_base_size_id = z.id) AS usage_count
+    + (SELECT COUNT(*) FROM size_sets ss WHERE ss.default_base_size_id = z.id)
+    + (SELECT COUNT(*) FROM range_grading_rules r WHERE r.from_size_id = z.id OR r.to_size_id = z.id)
+    + (SELECT COUNT(*) FROM manual_grading_rules r WHERE r.from_size_id = z.id OR r.to_size_id = z.id) AS usage_count
   FROM sizes z`;
 
 const withUsage = (row: SqlRow): SizeWithUsage => ({ ...toSize(row), usageCount: asNumber(row['usage_count']) });

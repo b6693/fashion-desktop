@@ -14,10 +14,11 @@ export const fieldErrorMessages = (
   duplicates: Readonly<Record<string, string>> = {},
 ): FieldErrorMessages => {
   if (error?.code !== 'VALIDATION_FAILED' || error.details === undefined) return {};
+  // A `reason` marks a rule violation (errorMessages.ts), not field errors.
+  if ('reason' in error.details) return {};
   const messages: Record<string, string> = {};
   for (const [field, code] of Object.entries(error.details)) {
-    // `reason` marks a rule violation, not a field (errorMessages.ts).
-    if (typeof code !== 'string' || field === 'reason') continue;
+    if (typeof code !== 'string') continue;
     messages[field] = (code === 'duplicate' ? duplicates[field] : undefined) ?? codes[code] ?? he.fieldErrors.invalid_value;
   }
   return messages;

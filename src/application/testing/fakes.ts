@@ -6,13 +6,22 @@ import type { Client } from '../../domain/clients/Client';
 import { sameName, type LookupItem } from '../../domain/lookups/LookupItem';
 import { isOpenStatus, type Model } from '../../domain/models/Model';
 import type { Season } from '../../domain/seasons/Season';
+import type { ModelParameter } from '../../domain/parameters/ModelParameter';
+import type { DictionaryEntry } from '../../domain/parameters/ParameterDictionary';
 import type { ModelSize } from '../../domain/sizes/ModelSize';
 import { sameSize, type Size, type SizeType } from '../../domain/sizes/Size';
 import type { SizeSet, SizeSetItem } from '../../domain/sizes/SizeSet';
 import type { ApplicationSetting, ApplicationSettingsRepository } from '../../ports/repositories/ApplicationSettingsRepository';
 import type { ClientListFilter, ClientRepository, ClientSummary } from '../../ports/repositories/ClientRepository';
 import type { LookupItemWithUsage, LookupRepository } from '../../ports/repositories/LookupRepository';
+import type {
+  GradingRuleRepository,
+  ManualGradingRule,
+  ParameterRules,
+  RangeGradingRule,
+} from '../../ports/repositories/GradingRuleRepository';
 import type { ModelListFilter, ModelRepository, ModelSummary } from '../../ports/repositories/ModelRepository';
+import type { DictionaryEntryWithUsage, ParameterDictionaryRepository, ParameterRepository } from '../../ports/repositories/ParameterRepository';
 import type { SeasonRepository, SeasonSummary } from '../../ports/repositories/SeasonRepository';
 import type {
   ModelSizeRepository,
@@ -39,6 +48,10 @@ export interface Tables {
   sizeSets: Map<string, SizeSet>;
   sizeSetItems: Map<string, SizeSetItem>;
   modelSizes: Map<string, ModelSize>;
+  parameterDictionary: Map<string, DictionaryEntry>;
+  parameters: Map<string, ModelParameter>;
+  rangeRules: Map<string, RangeGradingRule>;
+  manualRules: Map<string, ManualGradingRule>;
 }
 
 export const emptyTables = (): Tables => ({
@@ -52,7 +65,17 @@ export const emptyTables = (): Tables => ({
   sizeSets: new Map(),
   sizeSetItems: new Map(),
   modelSizes: new Map(),
+  parameterDictionary: new Map(),
+  parameters: new Map(),
+  rangeRules: new Map(),
+  manualRules: new Map(),
 });
+
+/** ON DELETE CASCADE of a parameter's rules. */
+const deleteRulesOf = (t: Tables, parameterId: string) => {
+  for (const r of [...t.rangeRules.values()]) if (r.modelParameterId === parameterId) t.rangeRules.delete(r.id);
+  for (const r of [...t.manualRules.values()]) if (r.modelParameterId === parameterId) t.manualRules.delete(r.id);
+};
 
 const includes = (text: string | null, search: string) => (text ?? '').toLowerCase().includes(search.toLowerCase());
 
@@ -188,6 +211,11 @@ class ModelRepo implements ModelRepository {
     this.t.models.delete(id);
     // ON DELETE CASCADE
     for (const s of [...this.t.modelSizes.values()]) if (s.modelId === id) this.t.modelSizes.delete(s.id);
+    for (const p of [...this.t.parameters.values()]) {
+      if (p.modelId !== id) continue;
+      this.t.parameters.delete(p.id);
+      deleteRulesOf(this.t, p.id);
+    }
   }
   async countOpen() {
     return [...this.t.models.values()].filter((m) => m.archivedAt === null && isOpenStatus(m.status)).length;
@@ -234,7 +262,8 @@ class SizeRepo implements SizeRepository {
       [...this.t.sizeSetItems.values()].filter((i) => i.sizeId === size.id).length +
       [...this.t.modelSizes.values()].filter((m) => m.sizeId === size.id).length +
       [...this.t.models.values()].filter((m) => m.baseSizeId === size.id).length +
-      [...this.t.sizeSets.values()].filter((s) => s.defaultBaseSizeId === size.id).length;
+      [...this.t.sizeSets.values()].filter((s) => s.defaultBaseSizeId === size.id).length +
+      [...this.t.rangeRules.values(), ...this.t.manualRules.values()].filter((r) => r.fromSizeId === size.id || r.toSizeId === size.id).length;
     return { ...size, usageCount };
   }
   async list() {
@@ -328,6 +357,75 @@ class ModelSizeRepo implements ModelSizeRepository {
   }
 }
 
+class DictionaryRepo implements ParameterDictionaryRepository {
+  constructor(private readonly t: Tables) {}
+  private withUsage(entry: DictionaryEntry): DictionaryEntryWithUsage {
+    return { ...entry, usageCount: [...this.t.parameters.values()].filter((p) => p.dictionaryId === entry.id).length };
+  }
+  async list() {
+    return [...this.t.parameterDictionary.values()].sort((a, b) => a.name.localeCompare(b.name)).map((e) => this.withUsage(e));
+  }
+  async get(id: string) {
+    const entry = this.t.parameterDictionary.get(id);
+    return entry ? this.withUsage(entry) : null;
+  }
+  async findByName(name: string) {
+    return [...this.t.parameterDictionary.values()].find((e) => sameName(e.name, name)) ?? null;
+  }
+  async insert(entry: DictionaryEntry) {
+    this.t.parameterDictionary.set(entry.id, entry);
+  }
+  async update(entry: DictionaryEntry) {
+    this.t.parameterDictionary.set(entry.id, entry);
+  }
+  async delete(id: string) {
+    this.t.parameterDictionary.delete(id);
+  }
+}
+
+class ParameterRepo implements ParameterRepository {
+  constructor(private readonly t: Tables) {}
+  async listByModel(modelId: string) {
+    return [...this.t.parameters.values()]
+      .filter((p) => p.modelId === modelId && p.removedAt === null)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+  async get(id: string) {
+    return this.t.parameters.get(id) ?? null;
+  }
+  async insert(parameter: ModelParameter) {
+    this.t.parameters.set(parameter.id, parameter);
+  }
+  async update(parameter: ModelParameter) {
+    this.t.parameters.set(parameter.id, parameter);
+  }
+  async delete(id: string) {
+    this.t.parameters.delete(id);
+    deleteRulesOf(this.t, id);
+  }
+}
+
+class GradingRuleRepo implements GradingRuleRepository {
+  constructor(private readonly t: Tables) {}
+  async listByModel(modelId: string) {
+    const result: Record<string, ParameterRules> = {};
+    const bySort = <T extends { sortOrder: number }>(rows: T[]) => rows.sort((a, b) => a.sortOrder - b.sortOrder);
+    for (const p of this.t.parameters.values()) {
+      if (p.modelId !== modelId) continue;
+      result[p.id] = {
+        ranges: bySort([...this.t.rangeRules.values()].filter((r) => r.modelParameterId === p.id)),
+        manual: bySort([...this.t.manualRules.values()].filter((r) => r.modelParameterId === p.id)),
+      };
+    }
+    return result;
+  }
+  async replaceForParameter(parameterId: string, rules: ParameterRules) {
+    deleteRulesOf(this.t, parameterId);
+    for (const r of rules.ranges) this.t.rangeRules.set(r.id, r);
+    for (const r of rules.manual) this.t.manualRules.set(r.id, r);
+  }
+}
+
 export const createInMemoryRepositories = (t: Tables): Repositories => ({
   applicationSettings: new SettingsRepo(t),
   clients: new ClientRepo(t),
@@ -338,6 +436,9 @@ export const createInMemoryRepositories = (t: Tables): Repositories => ({
   sizes: new SizeRepo(t),
   sizeSets: new SizeSetRepo(t),
   modelSizes: new ModelSizeRepo(t),
+  parameterDictionary: new DictionaryRepo(t),
+  parameters: new ParameterRepo(t),
+  gradingRules: new GradingRuleRepo(t),
 });
 
 /** Transactional in-memory UnitOfWork: work runs on a copy that replaces the tables only on success. */
