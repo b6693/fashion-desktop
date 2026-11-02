@@ -18,7 +18,7 @@ const MOVES: Readonly<Record<string, [number, number]>> = {
 
 /**
  * The working table grid (docs/02-ui-spec.md §8.7): a row per parameter, a column per active size in
- * model order, the base size column highlighted. Values are shown rounded to 0.1 (D-16); a manually
+ * model order, the base size column highlighted. Values are shown rounded to 0.01 without trailing zeros (D-16); a manually
  * edited cell has an icon with an accessible label and shows the computed value as a tooltip (AT-11).
  */
 export const WorkingTableGrid = ({

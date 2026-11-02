@@ -206,14 +206,25 @@ describe('validateGradingRulesInput', () => {
 });
 
 describe('display precision (D-16)', () => {
-  it('rounds to 0.1 for display only, half away from zero', () => {
-    expect(roundForDisplay(68 + 0.33 * 3)).toBe(69); // 68.99 stored, shown 69.0
-    expect(roundForDisplay(68.25)).toBe(68.3);
-    expect(roundForDisplay(68.15)).toBe(68.2);
-    expect(roundForDisplay(-0.25)).toBe(-0.3);
-    expect(formatMeasurement(68.99)).toBe('69.0');
+  it('rounds to 0.01 for display only, half away from zero', () => {
+    expect(roundForDisplay(68 + 0.33 * 3)).toBe(68.99);
+    expect(roundForDisplay(68.255)).toBe(68.26);
+    expect(roundForDisplay(1.005)).toBe(1.01); // stored as 1.00499…
+    expect(roundForDisplay(-0.125)).toBe(-0.13);
+    expect(roundForDisplay(9.6999999999999993)).toBe(9.7);
+    expect(roundForDisplay(68 + 1 / 3)).toBe(68.33);
+  });
+
+  it('shows quarter values as entered, without trailing zeros', () => {
+    expect(formatMeasurement(68)).toBe('68');
+    expect(formatMeasurement(27.5)).toBe('27.5');
+    expect(formatMeasurement(3.75)).toBe('3.75');
+    expect(formatMeasurement(4.25)).toBe('4.25');
+    expect(formatMeasurement(68 + 0.33 * 3)).toBe('68.99');
+    expect(formatMeasurement(-0.001)).toBe('0');
     expect(formatIncrement(3)).toBe('+3');
     expect(formatIncrement(-0.5)).toBe('-0.5');
+    expect(formatIncrement(0.25)).toBe('+0.25');
     expect(formatIncrement(0)).toBe('0');
   });
 });

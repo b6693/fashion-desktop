@@ -88,7 +88,7 @@ describe('working table tab (docs/02 §8.7)', () => {
 
     expect(calculate).toHaveBeenCalledWith(model.id, 'calculate');
     expect(await screen.findByText(fill(t.calculated, { updated: 8, kept: 0 }))).toBeInTheDocument();
-    expect(rowValues()).toEqual(VALUES.map((v) => v.toFixed(1)));
+    expect(rowValues()).toEqual(VALUES.map(String));
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([t.parameterColumn, '3', '4', '5', `6 (${t.baseColumn})`, '7', '8', '10', '12']);
   });
 
@@ -96,15 +96,15 @@ describe('working table tab (docs/02 §8.7)', () => {
     const cells = full().map((c, i) => (i === 5 ? { ...c, finalValue: 75, isManuallyEdited: true } : c));
     open({ get: vi.fn(async () => ok(view(cells))) });
 
-    const manual = await screen.findByRole('button', { name: new RegExp(`^${fill(t.cellLabel, { letter: 'A', size: '8' })}: 75.0 \\(${t.manualMark}`) });
-    expect(manual).toHaveAttribute('title', fill(t.computedValue, { value: '74.0' }));
+    const manual = await screen.findByRole('button', { name: new RegExp(`^${fill(t.cellLabel, { letter: 'A', size: '8' })}: 75 \\(${t.manualMark}`) });
+    expect(manual).toHaveAttribute('title', fill(t.computedValue, { value: '74' }));
   });
 
   it('edits a cell with Enter and saves the number (BR-12)', async () => {
     const editCell = vi.fn(async () => ok(cell(5, { finalValue: 75, isManuallyEdited: true })));
     open({ get: vi.fn(async () => ok(view(full()))), editCell });
 
-    const eight = await screen.findByRole('button', { name: `${fill(t.cellLabel, { letter: 'A', size: '8' })}: 74.0` });
+    const eight = await screen.findByRole('button', { name: `${fill(t.cellLabel, { letter: 'A', size: '8' })}: 74` });
     eight.focus();
     await userEvent.keyboard('{Enter}');
     const input = screen.getByRole('textbox', { name: fill(t.cellLabel, { letter: 'A', size: '8' }) });
@@ -118,12 +118,12 @@ describe('working table tab (docs/02 §8.7)', () => {
   it('arrow keys move between cells; in RTL the left arrow goes to the next size', async () => {
     open({ get: vi.fn(async () => ok(view(full()))) });
 
-    const six = await screen.findByRole('button', { name: `${fill(t.cellLabel, { letter: 'A', size: '6' })}: 68.0` });
+    const six = await screen.findByRole('button', { name: `${fill(t.cellLabel, { letter: 'A', size: '6' })}: 68` });
     six.focus();
     await userEvent.keyboard('{ArrowLeft}');
-    expect(document.activeElement).toHaveAccessibleName(`${fill(t.cellLabel, { letter: 'A', size: '7' })}: 71.0`);
+    expect(document.activeElement).toHaveAccessibleName(`${fill(t.cellLabel, { letter: 'A', size: '7' })}: 71`);
     await userEvent.keyboard('{ArrowRight}{ArrowRight}');
-    expect(document.activeElement).toHaveAccessibleName(`${fill(t.cellLabel, { letter: 'A', size: '5' })}: 65.0`);
+    expect(document.activeElement).toHaveAccessibleName(`${fill(t.cellLabel, { letter: 'A', size: '5' })}: 65`);
   });
 
   describe('leaving a cell after editing – the arrow keys keep working through it', () => {
@@ -132,49 +132,49 @@ describe('working table tab (docs/02 §8.7)', () => {
     it('Escape closes the editor and puts the focus back on the cell', async () => {
       open({ get: vi.fn(async () => ok(view(full()))) });
 
-      await userEvent.dblClick(await screen.findByRole('button', { name: name('7', '71.0') }));
+      await userEvent.dblClick(await screen.findByRole('button', { name: name('7', '71') }));
       await userEvent.keyboard('{Escape}');
 
-      expect(document.activeElement).toHaveAccessibleName(name('7', '71.0'));
+      expect(document.activeElement).toHaveAccessibleName(name('7', '71'));
       await userEvent.keyboard('{ArrowLeft}{ArrowRight}{ArrowRight}');
-      expect(document.activeElement).toHaveAccessibleName(name('6', '68.0'));
+      expect(document.activeElement).toHaveAccessibleName(name('6', '68'));
     });
 
     it('Enter saves and the focus stays on the cell', async () => {
       const editCell = vi.fn(async () => ok(cell(4, { finalValue: 72, isManuallyEdited: true })));
       open({ get: vi.fn(async () => ok(view(full()))), editCell });
 
-      await userEvent.dblClick(await screen.findByRole('button', { name: name('7', '71.0') }));
+      await userEvent.dblClick(await screen.findByRole('button', { name: name('7', '71') }));
       await userEvent.keyboard('{Control>}a{/Control}72{Enter}');
 
       expect(editCell).toHaveBeenCalledWith(cell(4).id, 72);
-      expect(document.activeElement).toHaveAccessibleName(name('7', '71.0'));
+      expect(document.activeElement).toHaveAccessibleName(name('7', '71'));
       await userEvent.keyboard('{ArrowLeft}');
-      expect(document.activeElement).toHaveAccessibleName(name('8', '74.0'));
+      expect(document.activeElement).toHaveAccessibleName(name('8', '74'));
     });
 
     it('clicking elsewhere closes the editor (saving a valid change), so the cell is navigable again', async () => {
       const editCell = vi.fn(async () => ok(cell(4, { finalValue: 72, isManuallyEdited: true })));
       open({ get: vi.fn(async () => ok(view(full()))), editCell });
 
-      await userEvent.dblClick(await screen.findByRole('button', { name: name('7', '71.0') }));
+      await userEvent.dblClick(await screen.findByRole('button', { name: name('7', '71') }));
       await userEvent.keyboard('{Control>}a{/Control}72');
-      await userEvent.click(screen.getByRole('button', { name: name('3', '59.0') }));
+      await userEvent.click(screen.getByRole('button', { name: name('3', '59') }));
 
       expect(editCell).toHaveBeenCalledWith(cell(4).id, 72);
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-      screen.getByRole('button', { name: name('6', '68.0') }).focus();
+      screen.getByRole('button', { name: name('6', '68') }).focus();
       await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
-      expect(document.activeElement).toHaveAccessibleName(name('8', '74.0'));
+      expect(document.activeElement).toHaveAccessibleName(name('8', '74'));
     });
 
     it('leaving with an invalid value just closes the editor without saving', async () => {
       const editCell = vi.fn();
       open({ get: vi.fn(async () => ok(view(full()))), editCell });
 
-      await userEvent.dblClick(await screen.findByRole('button', { name: name('7', '71.0') }));
+      await userEvent.dblClick(await screen.findByRole('button', { name: name('7', '71') }));
       await userEvent.keyboard('{Control>}a{/Control}abc');
-      await userEvent.click(screen.getByRole('button', { name: name('3', '59.0') }));
+      await userEvent.click(screen.getByRole('button', { name: name('3', '59') }));
 
       expect(editCell).not.toHaveBeenCalled();
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -184,8 +184,8 @@ describe('working table tab (docs/02 §8.7)', () => {
       const editCell = vi.fn(async () => ok(cell(4, { finalValue: 72, isManuallyEdited: true })));
       open({ get: vi.fn(async () => ok(view(full()))), editCell });
 
-      await userEvent.click(await screen.findByRole('button', { name: name('7', '71.0') }));
-      expect(document.activeElement).toHaveAccessibleName(name('7', '71.0'));
+      await userEvent.click(await screen.findByRole('button', { name: name('7', '71') }));
+      expect(document.activeElement).toHaveAccessibleName(name('7', '71'));
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
       await userEvent.keyboard('72');
@@ -198,7 +198,7 @@ describe('working table tab (docs/02 §8.7)', () => {
       const editCell = vi.fn(async () => ok(cell(4, { finalValue: 70, isManuallyEdited: true })));
       open({ get: vi.fn(async () => ok(view(full()))), editCell });
 
-      (await screen.findByRole('button', { name: name('7', '71.0') })).focus();
+      (await screen.findByRole('button', { name: name('7', '71') })).focus();
       await userEvent.keyboard('{Enter}70{Enter}');
 
       expect(editCell).toHaveBeenCalledWith(cell(4).id, 70);
@@ -208,11 +208,11 @@ describe('working table tab (docs/02 §8.7)', () => {
       const cells = full().filter((_, i) => i !== 4); // no cell for size 7
       open({ get: vi.fn(async () => ok(view(cells))) });
 
-      (await screen.findByRole('button', { name: name('6', '68.0') })).focus();
+      (await screen.findByRole('button', { name: name('6', '68') })).focus();
       await userEvent.keyboard('{ArrowLeft}');
       expect(document.activeElement).toHaveAccessibleName(`${fill(t.cellLabel, { letter: 'A', size: '7' })}: ${t.emptyCell}`);
       await userEvent.keyboard('{ArrowLeft}');
-      expect(document.activeElement).toHaveAccessibleName(name('8', '74.0'));
+      expect(document.activeElement).toHaveAccessibleName(name('8', '74'));
     });
   });
 

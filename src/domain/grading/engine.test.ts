@@ -118,7 +118,7 @@ describe('forward and backward (BR-09, AT-09, AT-10)', () => {
     const result = run([param({ fixedIncrement: 0.33 })], refs(['6', '7', '8', '10']));
     const [, , , ten] = valuesOf(result.results[0], ['6', '7', '8', '10']);
     expect(ten).toBeCloseTo(68.99, 10);
-    expect(roundForDisplay(ten ?? 0)).toBe(69);
+    expect(roundForDisplay(ten ?? 0)).toBe(68.99);
   });
 });
 
