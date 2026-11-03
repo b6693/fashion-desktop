@@ -8,7 +8,7 @@ import type { Clock } from '../../ports/services/Clock';
 import type { IdGenerator } from '../../ports/services/IdGenerator';
 import type { Logger } from '../../ports/services/Logger';
 import type { ModelUseCases } from '../UseCases';
-import { createRunner, notFound, validationFailed } from '../common/useCaseRunner';
+import { createRunner, hasDependents, notFound, validationFailed } from '../common/useCaseRunner';
 import { checkNewModelSizes, insertNewModelSizes } from '../sizes/modelSizeUseCases';
 import { toModel } from './toModel';
 
@@ -154,8 +154,10 @@ export const makeModelUseCases = ({ uow, clock, ids, logger }: ModelDeps): Model
       run('models.delete', () =>
         uow.run(async (repos) => {
           await requireModel(repos, id);
-          // Versions, payments, time entries and duplicates block deletion through FK RESTRICT
-          // once they exist (stages 5, 6, 8); the database error maps to CONFLICT_FOREIGN_KEY.
+          // D-23: a model with versions is never deleted. Payments, time entries and duplicates block
+          // deletion through FK RESTRICT once they exist (stages 6, 8) – CONFLICT_FOREIGN_KEY.
+          const versions = await repos.versions.listByModel(id);
+          if (versions.length > 0) throw hasDependents('model_has_versions', versions.length);
           await repos.models.delete(id);
           logger.info('model deleted', { modelId: id });
           return null;

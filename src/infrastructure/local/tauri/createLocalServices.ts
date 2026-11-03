@@ -8,6 +8,7 @@ import { openDatabase } from '../sqlite/openDatabase';
 import { CryptoIdGenerator } from './CryptoIdGenerator';
 import { SystemClock } from './SystemClock';
 import { TauriLogger } from './TauriLogger';
+import { TauriExportService } from './TauriExportService';
 import { TauriSqlExecutor } from './TauriSqlExecutor';
 import { localCapabilities } from './capabilities';
 
@@ -38,6 +39,7 @@ export const createLocalServices = async (): Promise<AppServices> => {
       ids: new CryptoIdGenerator(),
       logger,
       appInfo,
+      exportService: new TauriExportService(),
     });
     await useCases.system.recordAppLaunch();
 

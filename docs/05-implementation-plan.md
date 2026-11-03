@@ -127,11 +127,11 @@ src/ui/features/<x>/, src/ui/pages/
 
 **מטרה:** יצירת Snapshot, צפייה, שינוי סטטוס; סימון תיקונים אפורים / צהובים.
 
-**קבצים צפויים:** `0006_versions_corrections.sql` (כולל triggers); `src/domain/versions/buildSnapshot.ts`, `src/domain/corrections/`; `VersionRepository`, `CorrectionRepository` + מימושי SQLite; use cases `createVersion`, `changeVersionStatus`, `markCorrection`, `clearCorrection`; לשוניות גרסאות ותיקונים.
+**קבצים צפויים:** `0006_versions_corrections.sql` (עמודות תיקון בטבלת העבודה, `measurement_versions`, `version_values`, triggers); `src/domain/versions/{Version,buildSnapshot}.ts`, `src/domain/corrections/Correction.ts`, `src/domain/export/` (טבלת ייצוא, כתיבת `.xlsx` ו-PDF ב-TypeScript טהור, ללא חבילות); `VersionRepository` + מימוש SQLite (אין `CorrectionRepository` – D-04); use cases `versions.{list,get,create,update,export}`, `workingTable.{markCorrection,clearCorrection}`; `TauriExportService` (plugin dialog + פקודת `export_write_file`); לשוניות גרסאות ותיקונים; סימון תיקון בטבלת העבודה.
 
-**תלויות:** שלב 4. החלטות: D-04, D-05, D-14, D-27 (חוסמות); D-11, D-24 (רק אם הוכרעו כחלק מ-MVP).
+**תלויות:** שלב 4. החלטות (הוכרעו): D-04, D-05, D-11, D-14, D-24 (לא ב-MVP), D-27. חבילות: `@tauri-apps/plugin-dialog` ו-`tauri-plugin-dialog` 2.8.3.
 
-**בדיקות:** `buildSnapshot` טהור; מספור; העתקה מלאה; trigger חוסם עדכון; rollback בכשל; שינוי בדגם לא משנה גרסה; מחיקה קשה של פרמטר/מידה שבשימוש נחסמת; AT-14 עד AT-17.
+**בדיקות:** `buildSnapshot` טהור; מספור; העתקה מלאה; טבלה חלקית נחסמת (D-27); ניקוי סימוני תיקון אחרי יצירת גרסה ושמירתם ב"אפס וחשב" (D-05); trigger חוסם עדכון ומחיקה; rollback בכשל; שינוי בדגם לא משנה גרסה; מחיקה קשה של פרמטר/מידה שבשימוש נחסמת; ייצוא – מבנה הקובץ, מידת בסיס בלבד לסמפל, צבעי תיקון; AT-14 עד AT-17.
 
 **תנאי סיום:** גרסה קפואה מוכחת בבדיקות; תיקונים מוצגים בלשונית ומועתקים לגרסה הבאה.
 

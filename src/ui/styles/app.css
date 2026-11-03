@@ -851,3 +851,37 @@ a.button {
 .cell--editing .number-input {
   inline-size: 5rem;
 }
+
+/* Stage 5 – correction marks (BR-14, BR-15): colour plus an icon and text, never colour alone.
+   Dark text on light grey / yellow keeps the contrast. */
+
+.cell--factory_deviation,
+.working-table .cell--factory_deviation {
+  background: #d0d0d0;
+  color: #1f1b2a;
+}
+
+.cell--professional_change,
+.working-table .cell--professional_change {
+  background: #fff59d;
+  color: #1f1b2a;
+}
+
+.correction-mark {
+  margin-inline-start: 0.25rem;
+  font-size: 0.85em;
+}
+
+.correction-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.legend-item {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+}

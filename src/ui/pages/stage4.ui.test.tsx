@@ -42,6 +42,8 @@ const cell = (i: number, extra: Partial<WorkingTableCell> = {}): WorkingTableCel
   computedValue: VALUES[i] ?? 0,
   finalValue: VALUES[i] ?? 0,
   isManuallyEdited: false,
+  correctionType: null,
+  correctionNote: null,
   calculatedAt: T,
   createdAt: T,
   updatedAt: T,

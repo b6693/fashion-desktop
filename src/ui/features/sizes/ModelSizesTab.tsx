@@ -38,10 +38,10 @@ export const ModelSizesTab = ({ model, onChanged }: { model: ModelSummary; onCha
   const action = useSubmit();
   const [pending, setPending] = useState<Pending | null>(null);
 
-  const run = async <T,>(work: () => Promise<Result<T>>, message: string) => {
+  const run = async <T,>(work: () => Promise<Result<T>>, message: string | ((value: T) => string)) => {
     const result = await action.submit(work);
     if (result?.ok) {
-      toast(message);
+      toast(typeof message === 'string' ? message : message(result.value));
       setPending(null);
       await reload();
       onChanged();
@@ -137,7 +137,7 @@ export const ModelSizesTab = ({ model, onChanged }: { model: ModelSummary; onCha
           }}
           onConfirm={() =>
             pending.kind === 'delete'
-              ? run(() => useCases.modelSizes.delete(pending.size.id), t.deleted)
+              ? run(() => useCases.modelSizes.delete(pending.size.id), (outcome) => (outcome === 'deleted' ? t.deleted : t.deletedAsDeactivated))
               : run(() => useCases.modelSizes.setActive(pending.size.id, false), t.deactivated)
           }
         />

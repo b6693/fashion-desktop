@@ -4,7 +4,8 @@ import { formatMeasurement } from '../../../domain/grading/precision';
 import type { WorkingTableCell } from '../../../domain/workingTable/WorkingTableCell';
 import { he } from '../../i18n/he';
 import { parseDecimal } from '../../lib/numbers';
-import { fill } from '../labels';
+import { CorrectionIcon } from '../corrections/CorrectionLegend';
+import { correctionTypeLabel, fill } from '../labels';
 
 const t = he.workingTable;
 
@@ -20,17 +21,21 @@ const MOVES: Readonly<Record<string, [number, number]>> = {
  * The working table grid (docs/02-ui-spec.md §8.7): a row per parameter, a column per active size in
  * model order, the base size column highlighted. Values are shown rounded to 0.01 without trailing zeros (D-16); a manually
  * edited cell has an icon with an accessible label and shows the computed value as a tooltip (AT-11).
+ * A correction mark is a grey / yellow background with an icon, its type in the label and its note as a tooltip (D-05).
  */
 export const WorkingTableGrid = ({
   view,
   busy,
   onEdit,
   onRevert,
+  onSelect,
 }: {
   view: WorkingTableView;
   busy: boolean;
   onEdit: (cell: WorkingTableCell, value: number) => Promise<boolean>;
   onRevert: (cell: WorkingTableCell) => Promise<boolean>;
+  /** The focused cell – the target of "mark correction"; null for an empty cell. */
+  onSelect?: (cell: WorkingTableCell | null) => void;
 }) => {
   const table = useRef<HTMLTableElement>(null);
   const [editing, setEditing] = useState<{ cellId: string; text: string; typed: boolean } | null>(null);
@@ -146,6 +151,7 @@ export const WorkingTableGrid = ({
                         data-row={row}
                         data-col={col}
                         aria-label={`${label}: ${t.emptyCell}`}
+                        onFocus={() => onSelect?.(null)}
                         onKeyDown={(e) => onKeyDown(e, row, col)}
                       >
                         –
@@ -197,15 +203,20 @@ export const WorkingTableGrid = ({
                   );
                 }
                 const computed = cell.computedValue === null ? null : fill(t.computedValue, { value: formatMeasurement(cell.computedValue) });
+                const manual = cell.isManuallyEdited ? ` (${t.manualMark}${computed ? `, ${computed}` : ''})` : '';
+                const mark = cell.correctionType ? ` – ${correctionTypeLabel(cell.correctionType)}${cell.correctionNote ? `: ${cell.correctionNote}` : ''}` : '';
+                const tooltip = [cell.isManuallyEdited ? computed : null, cell.correctionNote].filter(Boolean).join(' · ');
+                const classes = ['cell', base, cell.isManuallyEdited ? 'cell--manual' : '', cell.correctionType ? `cell--${cell.correctionType}` : ''];
                 return (
-                  <td key={s.modelSizeId} className={`cell ${base} ${cell.isManuallyEdited ? 'cell--manual' : ''}`}>
+                  <td key={s.modelSizeId} className={classes.filter(Boolean).join(' ')}>
                     <button
                       type="button"
                       className="cell-button"
                       data-row={row}
                       data-col={col}
-                      aria-label={`${label}: ${formatMeasurement(cell.finalValue)}${cell.isManuallyEdited ? ` (${t.manualMark}${computed ? `, ${computed}` : ''})` : ''}`}
-                      title={cell.isManuallyEdited && computed ? computed : undefined}
+                      aria-label={`${label}: ${formatMeasurement(cell.finalValue)}${manual}${mark}`}
+                      title={tooltip || undefined}
+                      onFocus={() => onSelect?.(cell)}
                       onDoubleClick={() => startEdit(cell)}
                       onKeyDown={(e) => onCellKeyDown(e, cell, row, col)}
                     >
@@ -215,6 +226,7 @@ export const WorkingTableGrid = ({
                           ✎
                         </span>
                       )}
+                      {cell.correctionType && <CorrectionIcon type={cell.correctionType} />}
                     </button>
                   </td>
                 );

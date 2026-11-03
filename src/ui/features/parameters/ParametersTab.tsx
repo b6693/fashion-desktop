@@ -23,10 +23,10 @@ export const ParametersTab = ({ modelId }: { modelId: string }) => {
   const [editing, setEditing] = useState<ModelParameter | 'new' | null>(null);
   const [deleting, setDeleting] = useState<ModelParameter | null>(null);
 
-  const run = async <T,>(work: () => Promise<Result<T>>, message: string) => {
+  const run = async <T,>(work: () => Promise<Result<T>>, message: string | ((value: T) => string)) => {
     const result = await action.submit(work);
     if (result?.ok) {
-      toast(message);
+      toast(typeof message === 'string' ? message : message(result.value));
       setDeleting(null);
       await reload();
     }
@@ -116,7 +116,7 @@ export const ParametersTab = ({ modelId }: { modelId: string }) => {
             setDeleting(null);
             action.clearError();
           }}
-          onConfirm={() => run(() => useCases.parameters.delete(deleting.id), t.deleted)}
+          onConfirm={() => run(() => useCases.parameters.delete(deleting.id), (outcome) => (outcome === 'deleted' ? t.deleted : t.removedSoftly))}
         />
       )}
     </section>

@@ -56,7 +56,7 @@ src-tauri/               מארח Tauri: plugins ופקודות תשתית בל�
 ## 4. גישה לנתונים
 
 - `ui` אינו מבצע שאילתות ואינו מכיר SQL. הוא קורא ל-use cases.
-- repository interfaces ב-`src/ports/repositories/`: `ClientRepository`, `SeasonRepository`, `ModelRepository`, `ModelTypeRepository`, `ModelCategoryRepository`, `SizeRepository` (באותו קובץ: `SizeSetRepository`, `ModelSizeRepository`), `ParameterRepository` (באותו קובץ: `ParameterDictionaryRepository`), `GradingRuleRepository`, `WorkingTableRepository`, `VersionRepository`, `CorrectionRepository`, `MasterModelRepository`, `ProductFileRepository`, `PaymentRepository`, `TimeEntryRepository`, `FileReferenceRepository`.
+- repository interfaces ב-`src/ports/repositories/`: `ClientRepository`, `SeasonRepository`, `ModelRepository`, `ModelTypeRepository`, `ModelCategoryRepository`, `SizeRepository` (באותו קובץ: `SizeSetRepository`, `ModelSizeRepository`), `ParameterRepository` (באותו קובץ: `ParameterDictionaryRepository`), `GradingRuleRepository`, `WorkingTableRepository`, `VersionRepository`, `MasterModelRepository`, `ProductFileRepository`, `PaymentRepository`, `TimeEntryRepository`, `FileReferenceRepository`.
 - `UnitOfWork` (ב-`ports`): `run(work: (repos) => Promise<T>): Promise<T>` – כל use case שכותב יותר מרשומה אחת רץ בתוכו.
 - ב-MVP: מימוש ב-`infrastructure/local/sqlite`. בעתיד: מימוש ב-`infrastructure/remote/http`, ללא שינוי ב-`ui`, `application`, `domain`.
 - repositories מקבלים ומחזירים ישויות domain / DTOs serializable – לא שורות SQL ולא אובייקטים של ספרייה.
@@ -71,7 +71,7 @@ src-tauri/               מארח Tauri: plugins ופקודות תשתית בל�
 | `ExternalApplicationService` | פתיחת קובץ באפליקציה המשויכת (Illustrator), פתיחת תיקייה | Tauri opener |
 | `BackupService` | יצירת גיבוי, אימות | Tauri + פקודת backup |
 | `RestoreService` | אימות ושחזור | Tauri + פקודת restore |
-| `ExportService` | יצירת קובץ ייצוא (D-11) | Tauri fs |
+| `ExportService` | שמירת קובץ ייצוא (D-11): חלון "שמירה בשם" וכתיבת הקובץ שנבחר | Tauri dialog + פקודת `export_write_file` |
 | `DialogService` | בחירת קובץ / תיקייה, אישור מערכת | Tauri dialog |
 | `AppSettingsService` | הגדרות מכשיר (תיקיית עבודה, תיקיית גיבויים) והגדרות תוכנה | קובץ הגדרות מקומי + SQLite |
 

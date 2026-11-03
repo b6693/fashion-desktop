@@ -1,8 +1,10 @@
 //! Tauri host: window, plugins and infrastructure commands only. No business logic (CLAUDE.md).
 
 mod db;
+mod export;
 
 use db::{Database, DbError, ExecuteResult, Row};
+use export::ExportError;
 use serde_json::Value as Json;
 use tauri::{Manager, State};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
@@ -24,6 +26,12 @@ fn db_execute_batch(db: State<'_, Database>, sql: String) -> Result<(), DbError>
     db.execute_batch(&sql)
 }
 
+/// D-11: writes an export built in TypeScript to the path chosen in the save dialog (.pdf / .xlsx only).
+#[tauri::command(async)]
+fn export_write_file(path: String, content: Vec<u8>) -> Result<(), ExportError> {
+    export::write_export(std::path::Path::new(&path), &content)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -36,13 +44,15 @@ pub fn run() {
                 .rotation_strategy(RotationStrategy::KeepSome(5))
                 .build(),
         )
+        // "Save as" dialog for exports (D-11).
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // %APPDATA%\com.middatova.app\data\app.db – never in a cloud-synced folder (docs/00-architecture.md §9).
             let path = app.path().app_data_dir()?.join("data").join("app.db");
             app.manage(Database::open(&path)?);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![db_execute, db_select, db_execute_batch])
+        .invoke_handler(tauri::generate_handler![db_execute, db_select, db_execute_batch, export_write_file])
         .run(tauri::generate_context!())
         .expect("error while running the application");
 }

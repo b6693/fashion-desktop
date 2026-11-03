@@ -156,11 +156,14 @@ export const makeParameterUseCases = ({ uow, clock, ids, logger }: ParameterDeps
       run('parameters.delete', () =>
         uow.run(async (repos) => {
           const parameter = await requireParameter(repos, id);
-          // BR-19: a parameter in a version or correction is removed softly – versions arrive in stage 5.
-          await repos.parameters.delete(id);
-          await renumber(repos, await repos.parameters.listByModel(parameter.modelId), clock.now());
-          logger.info('parameter deleted', { modelId: parameter.modelId, parameterId: id });
-          return 'deleted' as const;
+          const now = clock.now();
+          // BR-19: a parameter copied into a version is removed softly – the version keeps pointing at it.
+          const used = await repos.versions.isParameterUsed(id);
+          if (used) await repos.parameters.update({ ...parameter, removedAt: now, updatedAt: now });
+          else await repos.parameters.delete(id);
+          await renumber(repos, await repos.parameters.listByModel(parameter.modelId), now);
+          logger.info(used ? 'parameter removed softly' : 'parameter deleted', { modelId: parameter.modelId, parameterId: id });
+          return used ? ('deactivated' as const) : ('deleted' as const);
         }),
       ),
 

@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import type { UseCases } from '../../application/UseCases';
-import { NO_CAPABILITIES } from '../../ports/RuntimeCapabilities';
+import { NO_CAPABILITIES, type RuntimeCapabilities } from '../../ports/RuntimeCapabilities';
 import { ServicesProvider } from '../ServicesProvider';
 import { appRoutes } from '../routes';
 
@@ -32,13 +32,14 @@ export const mockUseCases = (overrides: UseCaseOverrides = {}): UseCases => ({
   parameters: group('parameters', overrides.parameters),
   gradingRules: group('gradingRules', overrides.gradingRules),
   workingTable: group('workingTable', overrides.workingTable),
+  versions: group('versions', overrides.versions),
   dashboard: group('dashboard', overrides.dashboard),
 });
 
-export const renderApp = (path: string, useCases: UseCases = mockUseCases()) => {
+export const renderApp = (path: string, useCases: UseCases = mockUseCases(), capabilities: Partial<RuntimeCapabilities> = {}) => {
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   const view = render(
-    <ServicesProvider services={{ useCases, capabilities: NO_CAPABILITIES }}>
+    <ServicesProvider services={{ useCases, capabilities: { ...NO_CAPABILITIES, ...capabilities } }}>
       <RouterProvider router={router} />
     </ServicesProvider>,
   );

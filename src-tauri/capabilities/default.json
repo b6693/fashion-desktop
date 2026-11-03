@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permissions for the main window. Plugins are added only in the stage that needs them.",
   "windows": ["main"],
-  "permissions": ["core:default", "log:default"]
+  "permissions": ["core:default", "log:default", "dialog:allow-save"]
 }

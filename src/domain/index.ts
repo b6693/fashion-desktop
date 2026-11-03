@@ -14,3 +14,7 @@ export * from './grading/integrity';
 export * from './grading/engine';
 export * from './workingTable/WorkingTableCell';
 export * from './workingTable/overrideRules';
+export * from './corrections/Correction';
+export * from './versions/Version';
+export * from './versions/buildSnapshot';
+export * from './export/exportTable';

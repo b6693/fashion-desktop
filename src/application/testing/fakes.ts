@@ -10,6 +10,7 @@ import type { ModelParameter } from '../../domain/parameters/ModelParameter';
 import type { DictionaryEntry } from '../../domain/parameters/ParameterDictionary';
 import type { ModelSize } from '../../domain/sizes/ModelSize';
 import type { WorkingTableCell } from '../../domain/workingTable/WorkingTableCell';
+import type { MeasurementVersion, VersionValue } from '../../domain/versions/Version';
 import { sameSize, type Size, type SizeType } from '../../domain/sizes/Size';
 import type { SizeSet, SizeSetItem } from '../../domain/sizes/SizeSet';
 import type { ApplicationSetting, ApplicationSettingsRepository } from '../../ports/repositories/ApplicationSettingsRepository';
@@ -32,6 +33,7 @@ import type {
   SizeSetRepository,
   SizeWithUsage,
 } from '../../ports/repositories/SizeRepository';
+import type { VersionRepository, VersionSummary } from '../../ports/repositories/VersionRepository';
 import type { WorkingTableRepository } from '../../ports/repositories/WorkingTableRepository';
 import type { Repositories, UnitOfWork } from '../../ports/UnitOfWork';
 import type { Clock } from '../../ports/services/Clock';
@@ -55,6 +57,8 @@ export interface Tables {
   rangeRules: Map<string, RangeGradingRule>;
   manualRules: Map<string, ManualGradingRule>;
   workingTable: Map<string, WorkingTableCell>;
+  versions: Map<string, MeasurementVersion>;
+  versionValues: Map<string, VersionValue>;
 }
 
 export const emptyTables = (): Tables => ({
@@ -73,6 +77,8 @@ export const emptyTables = (): Tables => ({
   rangeRules: new Map(),
   manualRules: new Map(),
   workingTable: new Map(),
+  versions: new Map(),
+  versionValues: new Map(),
 });
 
 /** ON DELETE CASCADE of working table cells. */
@@ -273,7 +279,9 @@ class SizeRepo implements SizeRepository {
       [...this.t.modelSizes.values()].filter((m) => m.sizeId === size.id).length +
       [...this.t.models.values()].filter((m) => m.baseSizeId === size.id).length +
       [...this.t.sizeSets.values()].filter((s) => s.defaultBaseSizeId === size.id).length +
-      [...this.t.rangeRules.values(), ...this.t.manualRules.values()].filter((r) => r.fromSizeId === size.id || r.toSizeId === size.id).length;
+      [...this.t.rangeRules.values(), ...this.t.manualRules.values()].filter((r) => r.fromSizeId === size.id || r.toSizeId === size.id).length +
+      [...this.t.versionValues.values()].filter((v) => v.sizeId === size.id).length +
+      [...this.t.versions.values()].filter((v) => v.baseSizeId === size.id).length;
     return { ...size, usageCount };
   }
   async list() {
@@ -452,6 +460,64 @@ class WorkingTableRepo implements WorkingTableRepository {
   async update(cell: WorkingTableCell) {
     this.t.workingTable.set(cell.id, cell);
   }
+  async clearCorrections(modelId: string, now: IsoDateTime) {
+    let cleared = 0;
+    for (const c of [...this.t.workingTable.values()]) {
+      if (c.modelId !== modelId || (c.correctionType === null && c.correctionNote === null)) continue;
+      this.t.workingTable.set(c.id, { ...c, correctionType: null, correctionNote: null, updatedAt: now });
+      cleared += 1;
+    }
+    return cleared;
+  }
+}
+
+class VersionRepo implements VersionRepository {
+  constructor(private readonly t: Tables) {}
+  private summary(version: MeasurementVersion): VersionSummary {
+    const values = [...this.t.versionValues.values()].filter((v) => v.versionId === version.id);
+    return { ...version, valueCount: values.length, correctionCount: values.filter((v) => v.correctionType !== null).length };
+  }
+  async listByModel(modelId: string) {
+    return [...this.t.versions.values()]
+      .filter((v) => v.modelId === modelId)
+      .sort((a, b) => b.versionNumber - a.versionNumber)
+      .map((v) => this.summary(v));
+  }
+  async get(id: string) {
+    const version = this.t.versions.get(id);
+    return version ? this.summary(version) : null;
+  }
+  async highestNumber(modelId: string) {
+    const numbers = [...this.t.versions.values()].filter((v) => v.modelId === modelId).map((v) => v.versionNumber);
+    return numbers.length > 0 ? Math.max(...numbers) : null;
+  }
+  async insert(version: MeasurementVersion) {
+    // UNIQUE (model_id, version_number)
+    if ([...this.t.versions.values()].some((v) => v.modelId === version.modelId && v.versionNumber === version.versionNumber)) {
+      throw new Error('UNIQUE constraint failed: measurement_versions.model_id, measurement_versions.version_number');
+    }
+    this.t.versions.set(version.id, version);
+  }
+  async insertValues(values: readonly VersionValue[]) {
+    for (const v of values) this.t.versionValues.set(v.id, v);
+  }
+  async update(version: MeasurementVersion) {
+    const current = this.t.versions.get(version.id);
+    if (!current) return;
+    // Only status, notes and updated_at change (trigger in SQLite).
+    this.t.versions.set(version.id, { ...current, status: version.status, notes: version.notes, updatedAt: version.updatedAt });
+  }
+  async listValues(versionId: string) {
+    return [...this.t.versionValues.values()]
+      .filter((v) => v.versionId === versionId)
+      .sort((a, b) => a.parameterSortOrder - b.parameterSortOrder || a.sizeSortOrder - b.sizeSortOrder);
+  }
+  async isParameterUsed(parameterId: string) {
+    return [...this.t.versionValues.values()].some((v) => v.sourceModelParameterId === parameterId);
+  }
+  async isSizeUsedByModel(modelId: string, sizeId: string) {
+    return [...this.t.versionValues.values()].some((v) => v.sizeId === sizeId && this.t.versions.get(v.versionId)?.modelId === modelId);
+  }
 }
 
 export const createInMemoryRepositories = (t: Tables): Repositories => ({
@@ -468,6 +534,7 @@ export const createInMemoryRepositories = (t: Tables): Repositories => ({
   parameters: new ParameterRepo(t),
   gradingRules: new GradingRuleRepo(t),
   workingTable: new WorkingTableRepo(t),
+  versions: new VersionRepo(t),
 });
 
 /** Transactional in-memory UnitOfWork: work runs on a copy that replaces the tables only on success. */

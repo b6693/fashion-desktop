@@ -1,3 +1,5 @@
+import { hasErrors, type FieldErrors } from '../../domain/common/validation';
+import { validateCorrection } from '../../domain/corrections/Correction';
 import { calculateGrading } from '../../domain/grading/engine';
 import { applyCalculation, editValue, revertToComputed, validateCellValue, type CalculationMode } from '../../domain/workingTable/overrideRules';
 import type { WorkingTableCell } from '../../domain/workingTable/WorkingTableCell';
@@ -95,6 +97,8 @@ export const makeWorkingTableUseCases = ({ uow, clock, ids, logger }: WorkingTab
             modelParameterId: parameter.id,
             modelSizeId: modelSizeId as Uuid,
             ...cell,
+            correctionType: null,
+            correctionNote: null,
             calculatedAt: now,
             createdAt: now,
             updatedAt: now,
@@ -166,6 +170,32 @@ export const makeWorkingTableUseCases = ({ uow, clock, ids, logger }: WorkingTab
           const updated: WorkingTableCell = { ...cell, ...reverted, updatedAt: clock.now() };
           await repos.workingTable.update(updated);
           logger.info('working table cell reverted', { cellId });
+          return updated;
+        }),
+      ),
+
+    markCorrection: (cellId, input) =>
+      run('workingTable.markCorrection', () =>
+        uow.run(async (repos) => {
+          const cell = await requireCell(repos, cellId);
+          const errors: FieldErrors = {};
+          const mark = validateCorrection(input, errors);
+          if (hasErrors(errors)) throw validationFailed(errors);
+          // D-05: a mark never changes the value – a new value is a manual edit (BR-12).
+          const updated: WorkingTableCell = { ...cell, ...mark, updatedAt: clock.now() };
+          await repos.workingTable.update(updated);
+          logger.info('correction marked', { cellId, correctionType: mark.correctionType });
+          return updated;
+        }),
+      ),
+
+    clearCorrection: (cellId) =>
+      run('workingTable.clearCorrection', () =>
+        uow.run(async (repos) => {
+          const cell = await requireCell(repos, cellId);
+          const updated: WorkingTableCell = { ...cell, correctionType: null, correctionNote: null, updatedAt: clock.now() };
+          await repos.workingTable.update(updated);
+          logger.info('correction cleared', { cellId });
           return updated;
         }),
       ),

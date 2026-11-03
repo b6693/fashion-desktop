@@ -2,6 +2,9 @@ import type { Result } from '../shared/Result';
 import type { IsoDateTime } from '../shared/time';
 import type { Client, ClientInput, ClientStatus } from '../domain/clients/Client';
 import type { LookupItem } from '../domain/lookups/LookupItem';
+import type { CorrectionInput } from '../domain/corrections/Correction';
+import type { ExportFormat, ExportKind } from '../domain/export/exportTable';
+import type { MeasurementVersion, VersionInput, VersionValue } from '../domain/versions/Version';
 import type { BlockingIssue, IntegrityReport } from '../domain/grading/integrity';
 import type { GradingIssue, GradingRulesInput, GradingWarning, SizeRef, Transition } from '../domain/grading/rules';
 import type { Model, ModelInput, NewModelInput } from '../domain/models/Model';
@@ -19,6 +22,7 @@ import type { ModelListFilter, ModelSummary } from '../ports/repositories/ModelR
 import type { DictionaryEntryWithUsage } from '../ports/repositories/ParameterRepository';
 import type { SeasonSummary } from '../ports/repositories/SeasonRepository';
 import type { ModelSizeView, SizeSetDetail, SizeWithUsage } from '../ports/repositories/SizeRepository';
+import type { VersionSummary } from '../ports/repositories/VersionRepository';
 import type { DatabaseInfo } from '../ports/services/DatabaseDiagnostics';
 
 // The single entry point the UI uses (docs/00-architecture.md §3.2).
@@ -264,6 +268,43 @@ export interface WorkingTableUseCases {
   editCell(cellId: string, finalValue: number): Promise<Result<WorkingTableCell>>;
   /** BR-12: back to the computed value. */
   revertCell(cellId: string): Promise<Result<WorkingTableCell>>;
+  /** BR-14/15, D-04, D-05: sets the correction mark (type + note) of a cell; the value does not change. */
+  markCorrection(cellId: string, input: CorrectionInput): Promise<Result<WorkingTableCell>>;
+  clearCorrection(cellId: string): Promise<Result<WorkingTableCell>>;
+}
+
+/** A version with its frozen table (docs/02-ui-spec.md §8.8). */
+export interface VersionDetail {
+  readonly version: VersionSummary;
+  /** Columns: the version's sizes in the model order at creation. */
+  readonly sizes: readonly { readonly sizeId: string; readonly label: string }[];
+  /** Rows: the parameters as they were at creation, in order. */
+  readonly parameters: readonly WorkingTableParameter[];
+  readonly values: readonly VersionValue[];
+}
+
+export interface ExportRequest {
+  /** "sample" = the base size only; "production" = every size of the version (D-11). */
+  readonly kind: ExportKind;
+  readonly format: ExportFormat;
+  /** Suggested in the save dialog, without extension. */
+  readonly fileName: string;
+}
+
+export interface VersionUseCases {
+  /** Newest first. */
+  list(modelId: string): Promise<Result<VersionSummary[]>>;
+  get(id: string): Promise<Result<VersionDetail>>;
+  /**
+   * BR-13 in one transaction: automatic number (D-14); blocked when the table is empty or a cell is
+   * missing (D-27 – reason "version_table_incomplete" with `count`); copies the marks and clears them
+   * from the working table (D-05).
+   */
+  create(modelId: string, input: VersionInput): Promise<Result<MeasurementVersion>>;
+  /** Status and notes only – the values are frozen. */
+  update(id: string, input: VersionInput): Promise<Result<MeasurementVersion>>;
+  /** D-11: builds the file and saves it through the save dialog; `saved` is false when cancelled. */
+  export(id: string, request: ExportRequest): Promise<Result<{ readonly saved: boolean }>>;
 }
 
 export interface DashboardSummary {
@@ -289,5 +330,6 @@ export interface UseCases {
   readonly parameters: ParameterUseCases;
   readonly gradingRules: GradingRuleUseCases;
   readonly workingTable: WorkingTableUseCases;
+  readonly versions: VersionUseCases;
   readonly dashboard: DashboardUseCases;
 }

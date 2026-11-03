@@ -12,7 +12,10 @@ import { formatDateTime } from '../../lib/format';
 import { useAsyncResult } from '../../lib/useAsyncResult';
 import { useSubmit } from '../../lib/useSubmit';
 import { useUseCases } from '../../ServicesProvider';
+import { CorrectionDialog } from '../corrections/CorrectionDialog';
+import { CorrectionLegend } from '../corrections/CorrectionLegend';
 import { fill } from '../labels';
+import { CreateVersionDialog } from '../versions/CreateVersionDialog';
 import { CalculationReport } from './CalculationReport';
 import { WorkingTableGrid } from './WorkingTableGrid';
 
@@ -20,7 +23,8 @@ const t = he.workingTable;
 
 /**
  * Model card → Working table tab (docs/02-ui-spec.md §8.7; BR-09–BR-12). Two calculation actions only –
- * "calculate" and "reset and calculate" (D-26); the view reloads after every action.
+ * "calculate" and "reset and calculate" (D-26); the view reloads after every action. Stage 5: the focused cell
+ * can be marked as a correction (BR-14/15), and a version can be created from a complete table (D-27).
  */
 export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
   const useCases = useUseCases();
@@ -30,6 +34,9 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
   const action = useSubmit();
   const [summary, setSummary] = useState<CalculationSummary | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [marking, setMarking] = useState(false);
+  const [creatingVersion, setCreatingVersion] = useState(false);
   // After an action the table is re-read in place, so the grid (and keyboard focus) is not replaced by a loading state.
   const [fresh, setFresh] = useState<WorkingTableView | null>(null);
   const refresh = async () => {
@@ -63,6 +70,19 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
   if (view.parameters.length === 0) return <EmptyView message={t.noParameters} />;
   if (view.sizes.length === 0) return <EmptyView message={t.noSizes} />;
   const calculatedOnce = view.cells.length > 0;
+  const selected = view.cells.find((c) => c.id === selectedId) ?? null;
+  const selectedLabel = (() => {
+    if (!selected) return '';
+    const parameter = view.parameters.find((p) => p.id === selected.modelParameterId);
+    const size = view.sizes.find((s) => s.modelSizeId === selected.modelSizeId);
+    return fill(t.cellLabel, { letter: parameter?.letter ?? '', size: size?.label ?? '' });
+  })();
+  const afterDialog = async (message: string) => {
+    setMarking(false);
+    setCreatingVersion(false);
+    toast(message);
+    await refresh();
+  };
 
   return (
     <section aria-label={t.title}>
@@ -72,6 +92,24 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
         </button>
         <button type="button" className="button button--secondary" onClick={() => setConfirmReset(true)} disabled={action.submitting || !calculatedOnce}>
           {t.reset}
+        </button>
+        <button
+          type="button"
+          className="button button--secondary"
+          onClick={() => setMarking(true)}
+          disabled={action.submitting || selected === null}
+          title={selected === null ? t.markCorrectionHint : undefined}
+        >
+          {t.markCorrection}
+        </button>
+        <button
+          type="button"
+          className="button button--secondary"
+          onClick={() => setCreatingVersion(true)}
+          disabled={action.submitting || !calculatedOnce || view.missingCells > 0}
+          title={!calculatedOnce || view.missingCells > 0 ? t.createVersionBlocked : undefined}
+        >
+          {t.createVersion}
         </button>
         {view.lastCalculatedAt && (
           <span className="muted">
@@ -91,9 +129,15 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
             busy={action.submitting}
             onEdit={(cell, value) => change(() => useCases.workingTable.editCell(cell.id, value), t.edited)}
             onRevert={(cell) => change(() => useCases.workingTable.revertCell(cell.id), t.reverted)}
+            onSelect={(cell) => setSelectedId(cell?.id ?? null)}
           />
+          <CorrectionLegend />
         </>
       )}
+      {marking && selected && (
+        <CorrectionDialog cell={selected} cellLabel={selectedLabel} onClose={() => setMarking(false)} onSaved={(message) => void afterDialog(message)} />
+      )}
+      {creatingVersion && <CreateVersionDialog modelId={modelId} onClose={() => setCreatingVersion(false)} onCreated={(message) => void afterDialog(message)} />}
       {confirmReset && (
         <ConfirmDialog
           title={t.resetTitle}

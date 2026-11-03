@@ -5,11 +5,13 @@ import { ConfirmDialog } from '../components/Dialog';
 import { ActionError, ErrorView, LoadingView } from '../components/StatusViews';
 import { useToast } from '../components/Toast';
 import { modelStatusLabel } from '../features/labels';
+import { CorrectionsTab } from '../features/corrections/CorrectionsTab';
 import { ModelGeneralTab } from '../features/models/ModelGeneralTab';
 import { BaseValuesTab } from '../features/parameters/BaseValuesTab';
 import { GradingRulesTab } from '../features/parameters/GradingRulesTab';
 import { ParametersTab } from '../features/parameters/ParametersTab';
 import { ModelSizesTab } from '../features/sizes/ModelSizesTab';
+import { VersionsTab } from '../features/versions/VersionsTab';
 import { WorkingTableTab } from '../features/workingTable/WorkingTableTab';
 import { he } from '../i18n/he';
 import { errorMessage } from '../lib/errorMessages';
@@ -20,7 +22,7 @@ import { useUseCases } from '../ServicesProvider';
 
 const t = he.models;
 
-// docs/02-ui-spec.md §8 – all twelve tabs are listed; stage 4 adds the working table.
+// docs/02-ui-spec.md §8 – all twelve tabs are listed; stage 5 adds versions and corrections.
 const TABS = [
   'general',
   'files',
@@ -36,7 +38,7 @@ const TABS = [
   'timeEntries',
 ] as const;
 type Tab = (typeof TABS)[number];
-const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'sizes', 'parameters', 'baseSize', 'gradingRules', 'workingTable']);
+const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'sizes', 'parameters', 'baseSize', 'gradingRules', 'workingTable', 'versions', 'corrections']);
 
 /** Model card (docs/02-ui-spec.md §8): header, actions (archive / delete – D-23) and the tabs built so far. */
 export const ModelCardPage = () => {
@@ -117,6 +119,8 @@ export const ModelCardPage = () => {
         {tab === 'baseSize' && <BaseValuesTab model={model} />}
         {tab === 'gradingRules' && <GradingRulesTab modelId={model.id} />}
         {tab === 'workingTable' && <WorkingTableTab modelId={model.id} />}
+        {tab === 'versions' && <VersionsTab modelId={model.id} />}
+        {tab === 'corrections' && <CorrectionsTab modelId={model.id} />}
       </div>
 
       {confirmDelete && (

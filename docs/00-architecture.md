@@ -63,7 +63,7 @@
 
 ### 3.3 ports
 
-**Repositories** (`src/ports/repositories/`): `ClientRepository`, `SeasonRepository`, `ModelRepository`, `SizeRepository` (קובץ אחד: `SizeRepository`, `SizeSetRepository`, `ModelSizeRepository`), `ParameterRepository` (כולל ספריית פרמטרים), `GradingRuleRepository`, `WorkingTableRepository`, `VersionRepository`, `CorrectionRepository`, `MasterModelRepository`, `ProductFileRepository`, `PaymentRepository`, `TimeEntryRepository`, `FileReferenceRepository`.
+**Repositories** (`src/ports/repositories/`): `ClientRepository`, `SeasonRepository`, `ModelRepository`, `SizeRepository` (קובץ אחד: `SizeRepository`, `SizeSetRepository`, `ModelSizeRepository`), `ParameterRepository` (כולל ספריית פרמטרים), `GradingRuleRepository`, `WorkingTableRepository`, `VersionRepository`, `MasterModelRepository`, `ProductFileRepository`, `PaymentRepository`, `TimeEntryRepository`, `FileReferenceRepository`.
 
 **UnitOfWork:**
 
@@ -151,7 +151,7 @@ render(<ServicesProvider value={services}><App/></ServicesProvider>)
 
 ## 6. Rust (src-tauri) – תפקיד מינימלי
 
-- הרכבת האפליקציה, הגדרות חלון, plugins: log (משלב 0); dialog, opener, fs (מוגבל ל-scope של תיקיית העבודה והגיבויים) – מתווספים בשלב שבו נדרשים.
+- הרכבת האפליקציה, הגדרות חלון, plugins: log (משלב 0); dialog (משלב 5 – חלון "שמירה בשם" לייצוא, ופקודת `export_write_file` שכותבת רק `.pdf` / `.xlsx` לנתיב שנבחר); opener, fs (מוגבל ל-scope של תיקיית העבודה והגיבויים) – מתווספים בשלב שבו נדרשים.
 - גשר SQLite גנרי: rusqlite `bundled`, חיבור יחיד, `db_execute` / `db_select` (D-40).
 - פקודות `create_backup`, `verify_backup`, `restore_backup` (צריכות גישה ישירה לקובץ המסד ולסגירת החיבור).
 - אין לוגיקה עסקית ואין SQL עסקי. כל פקודה נקראת רק מ-`src/infrastructure/local/tauri/`.

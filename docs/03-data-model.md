@@ -408,12 +408,12 @@ application_settings, backup_history (עצמאיות)
 | correction_type | TEXT | לא | `factory_deviation` (אפור) / `professional_change` (צהוב) |
 | correction_note | TEXT | לא | |
 | calculated_at | TEXT | לא | |
-| last_version_id | TEXT | לא | FK → measurement_versions; אופציונלי [BP §20] |
 
-- **FK:** `model_id → models ON DELETE CASCADE`; `(model_parameter_id, model_id) → model_parameters(id, model_id) ON DELETE CASCADE`; `(model_size_id, model_id) → model_sizes(id, model_id) ON DELETE CASCADE`; `last_version_id → measurement_versions ON DELETE SET NULL`.
+- **FK:** `model_id → models ON DELETE CASCADE`; `(model_parameter_id, model_id) → model_parameters(id, model_id) ON DELETE CASCADE`; `(model_size_id, model_id) → model_sizes(id, model_id) ON DELETE CASCADE`.
 - **Indexes:** `model_id`.
 - **Unique:** `(model_parameter_id, model_size_id)`.
-- **שלבים:** `correction_type`, `correction_note`, `last_version_id` מתווספים בשלב 5 (תיקונים וגרסאות); שאר העמודות – שלב 4.
+- **שלבים:** `correction_type`, `correction_note` מתווספים בשלב 5 (migration 0006); שאר העמודות – שלב 4. `last_version_id` [BP §20] הושמט – אין בו שימוש (D-04).
+- **סימון תיקון (D-04, D-05):** נשמר רק כאן. סימון אינו משנה ערך; "חשב" ו"אפס וחשב" אינם נוגעים בסימון; יצירת גרסה מעתיקה את הסימונים ל-`version_values` ומנקה אותם כאן באותו transaction.
 - **מחיקה:** נמחק בשרשור עם הפרמטר / מידת הדגם (נתוני עבודה בלבד).
 - **עדכון:** לפי BR-10 (חישוב), BR-12 (עריכה ידנית), BR-14/15 (תיקונים).
 - **לא נשמר:** אות, שם פרמטר, שם מידה, סדר – JOIN. צבע תיקון – נגזר מ-`correction_type`.
@@ -432,15 +432,14 @@ application_settings, backup_history (עצמאיות)
 | base_size_id | TEXT | כן | FK → sizes; מידת הבסיס בעת היצירה |
 | base_size_label | TEXT | כן | עותק |
 | model_name_snapshot | TEXT | כן | עותק שם הדגם (המלצה; לייצוא) |
-| sample_export_file_id | TEXT | לא | FK → file_references; תלוי D-11 (מחליף "Google Sheet סמפל") |
-| production_export_file_id | TEXT | לא | FK → file_references; תלוי D-11 |
-| last_exported_at | TEXT | לא | תלוי D-11 |
 
-- **FK:** `model_id → models RESTRICT`; `base_size_id → sizes RESTRICT`; `sample_export_file_id`, `production_export_file_id → file_references ON DELETE SET NULL`.
+- **FK:** `model_id → models RESTRICT`; `base_size_id → sizes RESTRICT`.
+- **ייצוא (D-11):** בשלב 5 הייצוא יוצר קובץ במיקום שהמשתמשת בוחרת ואינו נשמר במסד. קישור לקובץ המיוצא (`sample_export_file_id`, `production_export_file_id`, `last_exported_at`) – אפשרות לשלב 7, יחד עם `file_references`, ב-migration חדש.
+- **מספר גרסה (D-14):** אוטומטי – המקסימום הקיים + 1.
 - **Indexes:** `model_id`, `status`.
 - **Unique:** `(model_id, version_number)`.
 - **מחיקה:** לעולם לא (D-23). trigger `BEFORE DELETE` חוסם.
-- **עדכון:** רק `status`, `notes`, שדות ייצוא, `updated_at`.
+- **עדכון:** רק `status`, `notes`, `updated_at`; trigger `BEFORE UPDATE OF` על שאר העמודות חוסם.
 - **הושמט מהמקור:** "נוצרה על ידי פעולה (ידני / Make)" – לא רלוונטי; "נוצרה מטבלת עבודה" – כל גרסה נוצרת מטבלת העבודה (גרסה מייבוא היסטורי – D-02).
 
 ## 19. version_values
@@ -465,34 +464,13 @@ application_settings, backup_history (עצמאיות)
 - **FK:** `version_id → measurement_versions ON DELETE CASCADE`; `source_model_parameter_id → model_parameters RESTRICT` (חוסם מחיקה קשה של פרמטר שבשימוש – BR-19); `size_id → sizes RESTRICT`.
 - **Indexes:** `version_id`, `source_model_parameter_id`, `size_id`.
 - **Unique:** `(version_id, source_model_parameter_id, size_id)`.
-- **מחיקה:** אין (הגרסה אינה נמחקת).
+- **מחיקה:** אין (הגרסה אינה נמחקת); trigger `BEFORE DELETE` חוסם.
 - **עדכון:** אסור. trigger `BEFORE UPDATE ON version_values BEGIN SELECT RAISE(ABORT, 'version_values is immutable'); END`.
 - **הושמט מהמקור:** `דגם` – נגזר דרך הגרסה; `צבע תיקון` – נגזר.
 
-## 20. corrections
+## 20. corrections – הושמט (D-04)
 
-**מטרה:** תיעוד החלטות תיקון לאחר מדגם: דגם, גרסה, פרמטר, מידה, ערך קודם, ערך חדש, סוג, הערה [SYS §19]. **קיום הטבלה תלוי ב-D-04** – [BP §20] ממליץ על סימון בטבלת העבודה בלבד. המבנה המוצע: הסימון הנוכחי נשמר ב-working_table_values (ומועתק לגרסה), וכל החלטת תיקון נרשמת כאן עם ערך קודם/חדש.
-
-| שדה | סוג | חובה | הערות |
-|---|---|---|---|
-| id | TEXT | כן | PK |
-| model_id | TEXT | כן | FK → models |
-| version_id | TEXT | לא | FK → measurement_versions – הגרסה שממנה יוצר המדגם |
-| model_parameter_id | TEXT | כן | FK → model_parameters |
-| size_id | TEXT | כן | FK → sizes |
-| working_table_value_id | TEXT | לא | FK → working_table_values |
-| letter_snapshot | TEXT | כן | |
-| parameter_name_snapshot | TEXT | כן | |
-| size_label_snapshot | TEXT | כן | |
-| previous_value | REAL | לא | |
-| new_value | REAL | לא | משמעות בתיקון אפור – D-05 |
-| correction_type | TEXT | כן | `factory_deviation` / `professional_change` |
-| note | TEXT | לא | |
-
-- **FK:** `model_id → models RESTRICT`; `version_id → measurement_versions RESTRICT`; `model_parameter_id → model_parameters RESTRICT`; `size_id → sizes RESTRICT`; `working_table_value_id → working_table_values ON DELETE SET NULL`.
-- **Indexes:** `model_id`, `version_id`, `(model_parameter_id, size_id)`.
-- **מחיקה:** מותרת למשתמשת ("הסר סימון") – D-07 הוכרע ללא audit log; מדיניות סופית תלויה ב-D-05.
-- **עדכון:** `note`, `new_value`, `correction_type`.
+לפי D-04 אין טבלת תיקונים. סימון התיקון (`correction_type`, `correction_note`) נשמר בתא של `working_table_values` (§17) ומועתק ל-`version_values` (§19). ערך קודם וערך חדש אינם נשמרים; התיעוד הוא הגרסאות עצמן (השוואת גרסה לגרסה – D-24, שלב שני). המספור של הסעיפים הבאים נשמר.
 
 ## 21. product_files
 

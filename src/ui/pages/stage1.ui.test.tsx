@@ -183,7 +183,7 @@ describe('model card (docs/02 §8, D-23)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: /סרפן בנות/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: he.models.tabs.general })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: he.models.tabs.versions })).toBeDisabled();
+    expect(screen.getByRole('tab', { name: he.models.tabs.productFile })).toBeDisabled();
 
     await userEvent.click(screen.getByRole('button', { name: he.models.archive }));
 

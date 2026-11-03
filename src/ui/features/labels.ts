@@ -1,4 +1,6 @@
 import { CLIENT_STATUSES, type ClientStatus } from '../../domain/clients/Client';
+import { CORRECTION_TYPES, type CorrectionType } from '../../domain/corrections/Correction';
+import { VERSION_STATUSES, type VersionStatus } from '../../domain/versions/Version';
 import { MODEL_STATUSES, type ModelStatus } from '../../domain/models/Model';
 import { SEASON_STATUSES, type SeasonStatus } from '../../domain/seasons/Season';
 import type { ModelSizeSource } from '../../domain/sizes/ModelSize';
@@ -10,11 +12,15 @@ export const clientStatusLabel = (status: ClientStatus): string => he.clientStat
 export const seasonStatusLabel = (status: SeasonStatus): string => he.seasonStatus[status];
 export const modelStatusLabel = (status: ModelStatus): string => he.modelStatus[status];
 export const sizeTypeLabel = (type: SizeType): string => he.sizeType[type];
+export const versionStatusLabel = (status: VersionStatus): string => he.versionStatus[status];
+export const correctionTypeLabel = (type: CorrectionType): string => he.correctionType[type];
 export const modelSizeSourceLabel = (source: ModelSizeSource | null): string => (source ? he.modelSizeSource[source] : he.app.none);
 
 export const clientStatusOptions: readonly SelectOption[] = CLIENT_STATUSES.map((s) => ({ value: s, label: clientStatusLabel(s) }));
 export const seasonStatusOptions: readonly SelectOption[] = SEASON_STATUSES.map((s) => ({ value: s, label: seasonStatusLabel(s) }));
 export const modelStatusOptions: readonly SelectOption[] = MODEL_STATUSES.map((s) => ({ value: s, label: modelStatusLabel(s) }));
+export const versionStatusOptions: readonly SelectOption[] = VERSION_STATUSES.map((s) => ({ value: s, label: versionStatusLabel(s) }));
+export const correctionTypeOptions: readonly SelectOption[] = CORRECTION_TYPES.map((t) => ({ value: t, label: correctionTypeLabel(t) }));
 export const sizeTypeOptions: readonly SelectOption[] = SIZE_TYPES.map((t) => ({ value: t, label: sizeTypeLabel(t) }));
 
 /** Replaces {name} placeholders in a text from he.ts. */

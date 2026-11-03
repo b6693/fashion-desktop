@@ -1,6 +1,9 @@
-// Interface only. Format and content depend on D-11 (not decided yet).
+import type { ExportFormat } from '../../domain/export/exportTable';
+
+// D-11: saves a version export where the user chooses ("Save as" dialog). Locally: Tauri dialog +
+// the export_write_file command (capability canExportFile). Not part of a database transaction.
 
 export interface ExportService {
-  /** Writes an export file into the workspace and returns its storage key. */
-  writeExport(targetFolderKey: string, fileName: string, content: Uint8Array): Promise<string>;
+  /** Asks where to save and writes the file; false when the user cancelled the dialog. */
+  saveFile(suggestedName: string, format: ExportFormat, content: Uint8Array): Promise<boolean>;
 }

@@ -226,8 +226,14 @@ export const makeModelSizeUseCases = ({ uow, clock, ids, logger }: ModelSizeDeps
           const modelSize = await requireModelSize(repos, id);
           const model = await requireModel(repos, modelSize.modelId);
           if (model.baseSizeId === modelSize.sizeId) throw ruleViolation('base_size_locked');
-          // BR-07: a size that appeared in a saved version is deactivated instead – versions arrive in stage 5.
           const now = clock.now();
+          // BR-07: a size that appeared in one of the model's versions is deactivated instead (D-19).
+          if (await repos.versions.isSizeUsedByModel(model.id, modelSize.sizeId)) {
+            await repos.modelSizes.update({ ...toModelSize(modelSize), isActive: false, updatedAt: now });
+            await touchModel(repos, model, now);
+            logger.info('model size in a version deactivated instead of deleted', { modelId: model.id, sizeId: modelSize.sizeId });
+            return 'deactivated' as const;
+          }
           await repos.modelSizes.delete(id);
           await renumber(repos, await repos.modelSizes.listByModel(model.id), now);
           await touchModel(repos, model, now);

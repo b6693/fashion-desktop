@@ -23,15 +23,15 @@ describe('migrations', () => {
   });
   afterEach(() => db.cleanup());
 
-  it('brings an empty database to the latest version (5) with the stage 0–4 tables', async () => {
+  it('brings an empty database to the latest version (6) with the stage 0–5 tables', async () => {
     const executor = withErrorMapping(db.open());
     await configureConnection(executor);
 
     const outcome = await runMigrations(executor, MIGRATIONS, testLogger);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(5);
-    expect(outcome).toEqual({ fromVersion: 0, toVersion: 5 });
-    expect(await readSchemaVersion(executor)).toBe(5);
+    expect(LATEST_SCHEMA_VERSION).toBe(6);
+    expect(outcome).toEqual({ fromVersion: 0, toVersion: 6 });
+    expect(await readSchemaVersion(executor)).toBe(6);
     const tables = await executor.select<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     );
@@ -39,6 +39,7 @@ describe('migrations', () => {
       'application_settings',
       'clients',
       'manual_grading_rules',
+      'measurement_versions',
       'model_categories',
       'model_parameters',
       'model_sizes',
@@ -50,6 +51,7 @@ describe('migrations', () => {
       'size_set_items',
       'size_sets',
       'sizes',
+      'version_values',
       'working_table_values',
     ]);
     expect(await executor.select('PRAGMA foreign_key_check')).toEqual([]);
@@ -108,8 +110,20 @@ describe('migrations', () => {
     await configureConnection(executor);
     await runMigrations(executor, MIGRATIONS.slice(0, 4), testLogger);
 
-    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 4, toVersion: 5 });
+    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 4, toVersion: LATEST_SCHEMA_VERSION });
     expect(await executor.select('SELECT COUNT(*) AS n FROM working_table_values')).toEqual([{ n: 0 }]);
+  });
+
+  it('upgrades a stage 4 database (version 5): cells get empty correction marks, no versions (0006)', async () => {
+    const executor = withErrorMapping(db.open());
+    await configureConnection(executor);
+    await runMigrations(executor, MIGRATIONS.slice(0, 5), testLogger);
+
+    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 5, toVersion: 6 });
+    const columns = await executor.select<{ name: string }>("SELECT name FROM pragma_table_info('working_table_values')");
+    expect(columns.map((c) => c.name)).toEqual(expect.arrayContaining(['correction_type', 'correction_note']));
+    expect(columns.map((c) => c.name)).not.toContain('last_version_id');
+    expect(await executor.select('SELECT COUNT(*) AS n FROM measurement_versions')).toEqual([{ n: 0 }]);
   });
 
   it('seeds the initial model types and categories (D-25)', async () => {

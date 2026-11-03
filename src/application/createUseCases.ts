@@ -1,5 +1,6 @@
 import type { UnitOfWork } from '../ports/UnitOfWork';
 import type { Clock } from '../ports/services/Clock';
+import type { ExportService } from '../ports/services/ExportService';
 import type { DatabaseDiagnostics } from '../ports/services/DatabaseDiagnostics';
 import type { IdGenerator } from '../ports/services/IdGenerator';
 import type { Logger } from '../ports/services/Logger';
@@ -12,6 +13,7 @@ import { makeDictionaryUseCases } from './parameters/dictionaryUseCases';
 import { makeGradingRuleUseCases } from './parameters/gradingRuleUseCases';
 import { makeParameterUseCases } from './parameters/parameterUseCases';
 import { makeSeasonUseCases } from './seasons/seasonUseCases';
+import { makeVersionUseCases } from './versions/versionUseCases';
 import { makeWorkingTableUseCases } from './workingTable/workingTableUseCases';
 import { makeModelSizeUseCases } from './sizes/modelSizeUseCases';
 import { makeSizeSetUseCases } from './sizes/sizeSetUseCases';
@@ -27,6 +29,8 @@ export interface UseCaseDeps {
   readonly ids: IdGenerator;
   readonly logger: Logger;
   readonly appInfo: AppInfo;
+  /** D-11: saving export files; absent where the runtime cannot (capability canExportFile). */
+  readonly exportService?: ExportService;
 }
 
 export const createUseCases = (deps: UseCaseDeps): UseCases => ({
@@ -47,5 +51,6 @@ export const createUseCases = (deps: UseCaseDeps): UseCases => ({
   parameters: makeParameterUseCases(deps),
   gradingRules: makeGradingRuleUseCases(deps),
   workingTable: makeWorkingTableUseCases(deps),
+  versions: makeVersionUseCases(deps),
   dashboard: makeDashboardUseCases(deps),
 });

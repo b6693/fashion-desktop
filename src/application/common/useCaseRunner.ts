@@ -18,7 +18,8 @@ export const createRunner =
     } catch (cause) {
       const error = toAppError(cause);
       if (EXPECTED.has(error.code)) logger.warn(`${name} rejected`, { code: error.code });
-      else logger.error(`${name} failed`, { code: error.code });
+      // Unexpected failures keep their technical message so the log explains them (docs/00-architecture.md §13).
+      else logger.error(`${name} failed`, { code: error.code, message: error.message });
       return err(error);
     }
   };
