@@ -2,9 +2,11 @@
 
 mod db;
 mod export;
+mod import;
 
 use db::{Database, DbError, ExecuteResult, Row};
 use export::ExportError;
+use import::ImportError;
 use serde_json::Value as Json;
 use tauri::{Manager, State};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
@@ -32,6 +34,12 @@ fn export_write_file(path: String, content: Vec<u8>) -> Result<(), ExportError> 
     export::write_export(std::path::Path::new(&path), &content)
 }
 
+/// BR-23: reads the Excel file chosen in the open dialog (.xlsx only, read only).
+#[tauri::command(async)]
+fn import_read_file(path: String) -> Result<Vec<u8>, ImportError> {
+    import::read_import(std::path::Path::new(&path))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -44,7 +52,7 @@ pub fn run() {
                 .rotation_strategy(RotationStrategy::KeepSome(5))
                 .build(),
         )
-        // "Save as" dialog for exports (D-11).
+        // "Save as" dialog for exports (D-11), "Open" dialog for the Excel import (BR-23).
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // %APPDATA%\com.middatova.app\data\app.db – never in a cloud-synced folder (docs/00-architecture.md §9).
@@ -52,7 +60,7 @@ pub fn run() {
             app.manage(Database::open(&path)?);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![db_execute, db_select, db_execute_batch, export_write_file])
+        .invoke_handler(tauri::generate_handler![db_execute, db_select, db_execute_batch, export_write_file, import_read_file])
         .run(tauri::generate_context!())
         .expect("error while running the application");
 }

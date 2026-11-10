@@ -84,10 +84,12 @@ export const insertNewModelSizes = async (
   fields: ModelSizesFields,
   set: SizeSetDetail | null,
   now: IsoDateTime,
+  /** BR-23: imported sizes. */
+  sourceOverride: ModelSizeSource | null = null,
 ) => {
   const fromSet = new Set(set?.items.map((item) => item.sizeId) ?? []);
   for (const [index, sizeId] of fields.sizeIds.entries()) {
-    const source: ModelSizeSource = fromSet.has(sizeId as Uuid) ? 'size_set' : 'manual';
+    const source: ModelSizeSource = sourceOverride ?? (fromSet.has(sizeId as Uuid) ? 'size_set' : 'manual');
     await repos.modelSizes.insert({
       id: ids.newId(),
       modelId,

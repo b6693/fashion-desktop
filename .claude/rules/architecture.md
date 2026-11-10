@@ -72,6 +72,7 @@ src-tauri/               מארח Tauri: plugins ופקודות תשתית בל�
 | `BackupService` | יצירת גיבוי, אימות | Tauri + פקודת backup |
 | `RestoreService` | אימות ושחזור | Tauri + פקודת restore |
 | `ExportService` | שמירת קובץ ייצוא (D-11): חלון "שמירה בשם" וכתיבת הקובץ שנבחר | Tauri dialog + פקודת `export_write_file` |
+| `ImportService` | בחירת קובץ Excel לייבוא וקריאת תוכנו (BR-23); הקובץ לא משתנה | Tauri dialog `open` + פקודת `import_read_file` |
 | `DialogService` | בחירת קובץ / תיקייה, אישור מערכת | Tauri dialog |
 | `AppSettingsService` | הגדרות מכשיר (תיקיית עבודה, תיקיית גיבויים) והגדרות תוכנה | קובץ הגדרות מקומי + SQLite |
 

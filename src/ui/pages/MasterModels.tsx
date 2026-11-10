@@ -10,7 +10,7 @@ import { formatDateTime } from '../lib/format';
 import { loadAll } from '../lib/loadAll';
 import { useAsyncResult } from '../lib/useAsyncResult';
 import { routes } from '../routes';
-import { useUseCases } from '../ServicesProvider';
+import { useCapabilities, useUseCases } from '../ServicesProvider';
 
 const t = he.masterModels;
 const c = t.columns;
@@ -28,6 +28,7 @@ const byFamily = (masters: readonly MasterModelSummary[]): MasterModelSummary[][
  */
 export const MasterModelsPage = () => {
   const useCases = useUseCases();
+  const capabilities = useCapabilities();
   const [status, setStatus] = useState<'' | MasterStatus>('');
   const [modelTypeId, setModelTypeId] = useState('');
   const [categoryId, setCategoryId] = useState('');
@@ -52,6 +53,13 @@ export const MasterModelsPage = () => {
   return (
     <section>
       <h1>{t.title}</h1>
+      {capabilities.canImportFile && (
+        <div className="toolbar">
+          <Link className="button" to={routes.importBaseTable({ kind: 'master' })}>
+            {he.baseTableImport.open}
+          </Link>
+        </div>
+      )}
       <div className="filters">
         <SelectField
           label={t.filters.status}

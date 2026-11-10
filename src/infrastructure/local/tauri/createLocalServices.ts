@@ -9,6 +9,7 @@ import { CryptoIdGenerator } from './CryptoIdGenerator';
 import { SystemClock } from './SystemClock';
 import { TauriLogger } from './TauriLogger';
 import { TauriExportService } from './TauriExportService';
+import { TauriImportService } from './TauriImportService';
 import { TauriSqlExecutor } from './TauriSqlExecutor';
 import { localCapabilities } from './capabilities';
 
@@ -40,6 +41,7 @@ export const createLocalServices = async (): Promise<AppServices> => {
       logger,
       appInfo,
       exportService: new TauriExportService(),
+      importService: new TauriImportService(),
     });
     await useCases.system.recordAppLaunch();
 

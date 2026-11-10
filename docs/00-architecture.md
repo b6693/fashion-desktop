@@ -73,7 +73,7 @@ UnitOfWork.run<T>(work: (repos: Repositories) => Promise<T>): Promise<T>
 
 כל ה-repositories שמתקבלים בתוך `work` פועלים באותו transaction. חריגה → rollback.
 
-**שירותי מערכת** (`src/ports/services/`): `FileService`, `ExternalApplicationService`, `BackupService`, `RestoreService`, `ExportService`, `DialogService`, `AppSettingsService`, וכן `Clock`, `IdGenerator`, `Logger`.
+**שירותי מערכת** (`src/ports/services/`): `FileService`, `ExternalApplicationService`, `BackupService`, `RestoreService`, `ExportService`, `ImportService`, `DialogService`, `AppSettingsService`, וכן `Clock`, `IdGenerator`, `Logger`.
 
 **RuntimeCapabilities** – אובייקט קריאה בלבד שה-UI מקבל:
 
@@ -92,7 +92,7 @@ canCopyIntoWorkspace, canBackupLocally, canRestoreLocally, canExportFile
 
 **tauri** – כל ה-imports מ-`@tauri-apps/*`:
 - `TauriSqlExecutor` – מממש `SqlExecutor` מעל גשר ה-SQLite (D-40).
-- `TauriFileService`, `TauriExternalApplicationService`, `TauriDialogService`, `TauriBackupService`, `TauriRestoreService`, `TauriExportService`, `TauriAppSettingsService`.
+- `TauriFileService`, `TauriExternalApplicationService`, `TauriDialogService`, `TauriBackupService`, `TauriRestoreService`, `TauriExportService`, `TauriImportService`, `TauriAppSettingsService`.
 - `createLocalServices()` – מרכיב את כל המימושים המקומיים, מריץ migrations בהפעלה, ומחזיר `{ useCases, capabilities }`.
 
 ### 3.5 ui

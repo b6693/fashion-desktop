@@ -7,6 +7,7 @@ import { ClientsPage } from './pages/Clients';
 import { ComingSoonPage } from './pages/ComingSoon';
 import { DashboardPage } from './pages/Dashboard';
 import { HealthCheckPage } from './pages/HealthCheck';
+import { ImportBaseTablePage } from './pages/ImportBaseTable';
 import { ModelCardPage } from './pages/ModelCard';
 import { MasterModelCardPage } from './pages/MasterModelCard';
 import { MasterModelsPage } from './pages/MasterModels';
@@ -36,6 +37,7 @@ export const routes = {
   models: (query: { clientId?: string; seasonId?: string } = {}) => withQuery('/models', query),
   newModel: (query: { clientId?: string; seasonId?: string; masterId?: string; duplicateOf?: string } = {}) => withQuery('/models/new', query),
   gallery: () => '/models/gallery',
+  importBaseTable: (query: { kind?: 'model' | 'master' } = {}) => withQuery('/import', query),
   modelCard: (modelId: string) => `/models/${id(modelId)}`,
   masterModels: () => '/master-models',
   masterModelCard: (masterModelId: string) => `/master-models/${id(masterModelId)}`,
@@ -78,6 +80,7 @@ export const appRoutes: RouteObject[] = [
       { path: '/models', element: <ModelsPage /> },
       { path: '/models/new', element: <NewModelPage /> },
       { path: '/models/gallery', element: <ModelGalleryPage /> },
+      { path: '/import', element: <ImportBaseTablePage /> },
       { path: '/models/:modelId', element: <ModelCardPage /> },
       { path: routes.settings(), element: <SettingsPage /> },
       { path: routes.masterModels(), element: <MasterModelsPage /> },

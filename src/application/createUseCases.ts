@@ -1,12 +1,14 @@
 import type { UnitOfWork } from '../ports/UnitOfWork';
 import type { Clock } from '../ports/services/Clock';
 import type { ExportService } from '../ports/services/ExportService';
+import type { ImportService } from '../ports/services/ImportService';
 import type { DatabaseDiagnostics } from '../ports/services/DatabaseDiagnostics';
 import type { IdGenerator } from '../ports/services/IdGenerator';
 import type { Logger } from '../ports/services/Logger';
 import type { UseCases } from './UseCases';
 import { makeClientUseCases } from './clients/clientUseCases';
 import { makeDashboardUseCases } from './dashboard/dashboardUseCases';
+import { makeBaseTableImportUseCases } from './import/baseTableImportUseCases';
 import { makeLookupUseCases } from './lookups/lookupUseCases';
 import { makeMasterModelUseCases } from './masterModels/masterModelUseCases';
 import { makeModelUseCases } from './models/modelUseCases';
@@ -32,6 +34,8 @@ export interface UseCaseDeps {
   readonly appInfo: AppInfo;
   /** D-11: saving export files; absent where the runtime cannot (capability canExportFile). */
   readonly exportService?: ExportService;
+  /** BR-23: picking an Excel file to import; absent where the runtime cannot (capability canImportFile). */
+  readonly importService?: ImportService;
 }
 
 export const createUseCases = (deps: UseCaseDeps): UseCases => ({
@@ -54,5 +58,6 @@ export const createUseCases = (deps: UseCaseDeps): UseCases => ({
   workingTable: makeWorkingTableUseCases(deps),
   versions: makeVersionUseCases(deps),
   masterModels: makeMasterModelUseCases(deps),
+  baseTableImport: makeBaseTableImportUseCases(deps),
   dashboard: makeDashboardUseCases(deps),
 });

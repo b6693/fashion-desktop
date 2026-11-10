@@ -59,11 +59,11 @@ export const readMasterStructure = async (repos: Repositories, masterModelId: st
   }));
 };
 
-/** Writes copied parameters and rules into a new model (BR-02: source master; BR-03: source duplicate). */
+/** Writes copied parameters and rules into a new model (BR-02: master; BR-03: duplicate; BR-23: import). */
 export const insertModelStructure = async (
   repos: Repositories,
   modelId: Uuid,
-  source: 'master' | 'duplicate',
+  source: 'master' | 'duplicate' | 'historical_import',
   copied: readonly CopiedParameter[],
   now: IsoDateTime,
 ): Promise<void> => {

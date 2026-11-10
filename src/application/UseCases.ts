@@ -10,6 +10,8 @@ import type { GradingIssue, GradingRulesInput, GradingWarning, SizeRef, Transiti
 import type { Model, ModelInput, ModelSourceInput, NewModelInput } from '../domain/models/Model';
 import type { MasterDetailsInput, MasterGradingRule, MasterModel, MasterParameter, SaveAsMasterInput } from '../domain/masterModels/MasterModel';
 import type { MasterModelListFilter, MasterModelSummary } from '../ports/repositories/MasterModelRepository';
+import type { BaseTable } from '../domain/import/baseTable';
+import type { ImportChoices } from '../domain/import/deriveGrading';
 import type { ModelParameter, ParameterInput } from '../domain/parameters/ModelParameter';
 import type { DictionaryEntry, DictionaryEntryInput } from '../domain/parameters/ParameterDictionary';
 import type { CalculationMode } from '../domain/workingTable/overrideRules';
@@ -363,6 +365,32 @@ export interface MasterModelUseCases {
   saveFromModel(input: SaveAsMasterInput): Promise<Result<MasterModel>>;
 }
 
+/** A base table read from an Excel file, with the existing size each column matches (BR-23). */
+export interface BaseTablePreview {
+  readonly fileName: string;
+  readonly table: BaseTable;
+  /** By size key; null = the size will be created. */
+  readonly sizeMatches: Readonly<Record<string, { readonly sizeId: string; readonly isActive: boolean } | null>>;
+}
+
+/** Step 1 of the import: a regular model (like the wizard) or a master (like "save as master"). */
+export type ImportTarget =
+  | { readonly type: 'model'; readonly model: Omit<NewModelInput, 'sizeSetId' | 'sizeIds' | 'baseSizeId' | 'source'> }
+  | { readonly type: 'master'; readonly master: Omit<SaveAsMasterInput, 'modelId'> };
+
+export interface BaseTableImportInput {
+  readonly table: BaseTable;
+  readonly choices: ImportChoices;
+  readonly target: ImportTarget;
+}
+
+export interface BaseTableImportUseCases {
+  /** Opens the file dialog and reads the table; null when cancelled. Needs canImportFile. */
+  readFile(): Promise<Result<BaseTablePreview | null>>;
+  /** One transaction: new sizes, the model or master, its set, parameters and rules. */
+  save(input: BaseTableImportInput): Promise<Result<{ readonly kind: 'model' | 'master'; readonly id: string }>>;
+}
+
 export interface UseCases {
   readonly system: SystemUseCases;
   readonly clients: ClientUseCases;
@@ -379,5 +407,6 @@ export interface UseCases {
   readonly workingTable: WorkingTableUseCases;
   readonly versions: VersionUseCases;
   readonly masterModels: MasterModelUseCases;
+  readonly baseTableImport: BaseTableImportUseCases;
   readonly dashboard: DashboardUseCases;
 }

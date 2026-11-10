@@ -7,8 +7,9 @@ import {
   validateSaveAsMaster,
   type MasterModel,
   type MasterStatus,
+  type SaveAsMasterFields,
 } from '../../domain/masterModels/MasterModel';
-import { copyStructure } from '../../domain/models/copyStructure';
+import { copyStructure, type StructureParameter } from '../../domain/models/copyStructure';
 import type { SizeSet, SizeSetItem } from '../../domain/sizes/SizeSet';
 import { AppErrorException, appError } from '../../shared/AppError';
 import type { Uuid } from '../../shared/ids';
@@ -59,7 +60,114 @@ const requireMethods = (status: MasterStatus, parameters: readonly { letter: str
   }
 };
 
-export const makeMasterModelUseCases = ({ uow, clock, ids, logger }: MasterModelDeps): MasterModelUseCases => {
+/** BR-04 / D-20: an existing set that includes the base size, or a new set made of the given sizes. */
+const resolveSizeSet = async (
+  repos: Repositories,
+  { clock, ids }: Pick<MasterModelDeps, 'clock' | 'ids'>,
+  sizeIds: readonly string[],
+  baseSizeId: string,
+  sizeSetId: string | null,
+  newSizeSetName: string | null,
+  errors: FieldErrors,
+): Promise<{ id: Uuid; create: (() => Promise<void>) | null }> => {
+  if (sizeSetId !== null) {
+    const set = await repos.sizeSets.get(sizeSetId);
+    if (set === null) errors['sizeSetId'] = 'not_found';
+    else if (!set.isActive) errors['sizeSetId'] = 'inactive';
+    else if (!set.items.some((i) => i.isActive && i.sizeId === baseSizeId)) errors['sizeSetId'] = 'base_not_in_sizes';
+    return { id: sizeSetId as Uuid, create: null };
+  }
+  const name = newSizeSetName ?? '';
+  if ((await repos.sizeSets.findByName(name)) !== null) errors['newSizeSetName'] = 'duplicate';
+  const id = ids.newId();
+  const create = async () => {
+    const now = clock.now();
+    const set: SizeSet = { id, name, defaultBaseSizeId: baseSizeId as Uuid, notes: null, isActive: true, createdAt: now, updatedAt: now };
+    const items: SizeSetItem[] = sizeIds.map((sizeId, index) => ({
+      id: ids.newId(),
+      sizeSetId: id,
+      sizeId: sizeId as Uuid,
+      sortOrder: index + 1,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    await repos.sizeSets.insert(set);
+    await repos.sizeSets.replaceItems(id, items);
+  };
+  return { id, create };
+};
+
+/** What a new master is made of: a model's structure (BR-04) or an imported table (BR-23). */
+export interface MasterSource {
+  readonly structure: readonly StructureParameter[];
+  readonly baseSizeId: string;
+  /** In order – the items of a new set. */
+  readonly sizeIds: readonly string[];
+  readonly createdFromModelId: Uuid | null;
+}
+
+/** Creates a master (version 1, or the next version of a family) inside the caller's transaction. */
+export const insertMaster = async (
+  repos: Repositories,
+  deps: Omit<MasterModelDeps, 'uow'>,
+  fields: SaveAsMasterFields,
+  source: MasterSource,
+): Promise<MasterModel> => {
+  const { clock, ids } = deps;
+  if (source.structure.length === 0) throw ruleViolation('master_model_without_parameters');
+  requireMethods(fields.status, source.structure);
+
+  const referenceErrors: FieldErrors = {};
+  const type = await repos.modelTypes.get(fields.modelTypeId);
+  if (type === null) referenceErrors['modelTypeId'] = 'not_found';
+  else if (!type.isActive) referenceErrors['modelTypeId'] = 'inactive';
+  if (fields.categoryId !== null) {
+    const category = await repos.modelCategories.get(fields.categoryId);
+    if (category === null) referenceErrors['categoryId'] = 'not_found';
+    else if (!category.isActive) referenceErrors['categoryId'] = 'inactive';
+  }
+  // BR-05: a new version continues an existing family.
+  const previous = fields.familyId === null ? null : await repos.masterModels.latestInFamily(fields.familyId);
+  if (fields.familyId !== null && previous === null) referenceErrors['familyId'] = 'not_found';
+  const set = await resolveSizeSet(repos, deps, source.sizeIds, source.baseSizeId, fields.sizeSetId, fields.newSizeSetName, referenceErrors);
+  if (hasErrors(referenceErrors)) throw validationFailed(referenceErrors);
+
+  const now = clock.now();
+  const id = ids.newId();
+  const familyId = previous?.familyId ?? id;
+  const master: MasterModel = {
+    id,
+    familyId,
+    previousVersionId: previous?.id ?? null,
+    name: fields.name,
+    modelTypeId: fields.modelTypeId as Uuid,
+    categoryId: fields.categoryId as Uuid | null,
+    versionNumber: nextMasterVersion(previous === null ? null : await repos.masterModels.highestVersion(familyId)),
+    status: fields.status,
+    sizeSetId: set.id,
+    baseSizeId: source.baseSizeId as Uuid,
+    createdFromModelId: source.createdFromModelId,
+    notes: fields.notes,
+    createdAt: now,
+    updatedAt: now,
+  };
+  // One transaction: the set (when new), the master, its parameters and rules – or nothing.
+  await set.create?.();
+  await repos.masterModels.insert(master);
+  await insertMasterStructure(repos, master.id, copyStructure(source.structure, () => ids.newId()), now);
+  deps.logger.info('master model created', {
+    masterModelId: master.id,
+    familyId,
+    versionNumber: master.versionNumber,
+    modelId: source.createdFromModelId,
+    parameters: source.structure.length,
+  });
+  return master;
+};
+
+export const makeMasterModelUseCases = (deps: MasterModelDeps): MasterModelUseCases => {
+  const { uow, clock, logger } = deps;
   const run = createRunner(logger);
 
   const detail = async (repos: Repositories, id: string): Promise<MasterModelDetail> => {
@@ -76,44 +184,6 @@ export const makeMasterModelUseCases = ({ uow, clock, ids, logger }: MasterModel
       sizeLabels,
       family: family.sort((a, b) => a.versionNumber - b.versionNumber),
     };
-  };
-
-  /** BR-04 / D-20: an existing set that includes the base size, or a new set made of the model's active sizes. */
-  const resolveSizeSet = async (
-    repos: Repositories,
-    modelId: string,
-    baseSizeId: string,
-    sizeSetId: string | null,
-    newSizeSetName: string | null,
-    errors: FieldErrors,
-  ): Promise<{ id: Uuid; create: (() => Promise<void>) | null }> => {
-    if (sizeSetId !== null) {
-      const set = await repos.sizeSets.get(sizeSetId);
-      if (set === null) errors['sizeSetId'] = 'not_found';
-      else if (!set.isActive) errors['sizeSetId'] = 'inactive';
-      else if (!set.items.some((i) => i.isActive && i.sizeId === baseSizeId)) errors['sizeSetId'] = 'base_not_in_sizes';
-      return { id: sizeSetId as Uuid, create: null };
-    }
-    const name = newSizeSetName ?? '';
-    if ((await repos.sizeSets.findByName(name)) !== null) errors['newSizeSetName'] = 'duplicate';
-    const id = ids.newId();
-    const create = async () => {
-      const now = clock.now();
-      const sizes = (await repos.modelSizes.listByModel(modelId)).filter((s) => s.isActive);
-      const set: SizeSet = { id, name, defaultBaseSizeId: baseSizeId as Uuid, notes: null, isActive: true, createdAt: now, updatedAt: now };
-      const items: SizeSetItem[] = sizes.map((s, index) => ({
-        id: ids.newId(),
-        sizeSetId: id,
-        sizeId: s.sizeId,
-        sortOrder: index + 1,
-        isActive: true,
-        createdAt: now,
-        updatedAt: now,
-      }));
-      await repos.sizeSets.insert(set);
-      await repos.sizeSets.replaceItems(id, items);
-    };
-    return { id, create };
   };
 
   return {
@@ -145,57 +215,13 @@ export const makeMasterModelUseCases = ({ uow, clock, ids, logger }: MasterModel
           const { fields, errors } = validateSaveAsMaster(input);
           if (hasErrors(errors)) throw validationFailed(errors);
           if (model.baseSizeId === null) throw ruleViolation('master_model_without_base_size');
-
-          const structure = await readModelStructure(repos, model.id);
-          if (structure.length === 0) throw ruleViolation('master_model_without_parameters');
-          requireMethods(fields.status, structure);
-
-          const referenceErrors: FieldErrors = {};
-          const type = await repos.modelTypes.get(fields.modelTypeId);
-          if (type === null) referenceErrors['modelTypeId'] = 'not_found';
-          else if (!type.isActive) referenceErrors['modelTypeId'] = 'inactive';
-          if (fields.categoryId !== null) {
-            const category = await repos.modelCategories.get(fields.categoryId);
-            if (category === null) referenceErrors['categoryId'] = 'not_found';
-            else if (!category.isActive) referenceErrors['categoryId'] = 'inactive';
-          }
-          // BR-05: a new version continues an existing family.
-          const previous = fields.familyId === null ? null : await repos.masterModels.latestInFamily(fields.familyId);
-          if (fields.familyId !== null && previous === null) referenceErrors['familyId'] = 'not_found';
-          const set = await resolveSizeSet(repos, model.id, model.baseSizeId, fields.sizeSetId, fields.newSizeSetName, referenceErrors);
-          if (hasErrors(referenceErrors)) throw validationFailed(referenceErrors);
-
-          const now = clock.now();
-          const id = ids.newId();
-          const familyId = previous?.familyId ?? id;
-          const master: MasterModel = {
-            id,
-            familyId,
-            previousVersionId: previous?.id ?? null,
-            name: fields.name,
-            modelTypeId: fields.modelTypeId as Uuid,
-            categoryId: fields.categoryId as Uuid | null,
-            versionNumber: nextMasterVersion(previous === null ? null : await repos.masterModels.highestVersion(familyId)),
-            status: fields.status,
-            sizeSetId: set.id,
+          const sizeIds = (await repos.modelSizes.listByModel(model.id)).filter((s) => s.isActive).map((s) => s.sizeId);
+          return insertMaster(repos, deps, fields, {
+            structure: await readModelStructure(repos, model.id),
             baseSizeId: model.baseSizeId,
+            sizeIds,
             createdFromModelId: model.id,
-            notes: fields.notes,
-            createdAt: now,
-            updatedAt: now,
-          };
-          // One transaction: the set (when new), the master, its parameters and rules – or nothing.
-          await set.create?.();
-          await repos.masterModels.insert(master);
-          await insertMasterStructure(repos, master.id, copyStructure(structure, () => ids.newId()), now);
-          logger.info('master model saved from model', {
-            masterModelId: master.id,
-            familyId,
-            versionNumber: master.versionNumber,
-            modelId: model.id,
-            parameters: structure.length,
           });
-          return master;
         }),
       ),
   };

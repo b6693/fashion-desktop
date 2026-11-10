@@ -11,6 +11,8 @@ export interface RuntimeCapabilities {
   readonly canBackupLocally: boolean;
   readonly canRestoreLocally: boolean;
   readonly canExportFile: boolean;
+  /** BR-23: choosing and reading an Excel file to import. */
+  readonly canImportFile: boolean;
 }
 
 export const NO_CAPABILITIES: RuntimeCapabilities = {
@@ -22,4 +24,5 @@ export const NO_CAPABILITIES: RuntimeCapabilities = {
   canBackupLocally: false,
   canRestoreLocally: false,
   canExportFile: false,
+  canImportFile: false,
 };

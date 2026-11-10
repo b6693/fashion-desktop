@@ -34,6 +34,7 @@ export const mockUseCases = (overrides: UseCaseOverrides = {}): UseCases => ({
   workingTable: group('workingTable', overrides.workingTable),
   versions: group('versions', overrides.versions),
   masterModels: group('masterModels', overrides.masterModels),
+  baseTableImport: group('baseTableImport', overrides.baseTableImport),
   dashboard: group('dashboard', overrides.dashboard),
 });
 

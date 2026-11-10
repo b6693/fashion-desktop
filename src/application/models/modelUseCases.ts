@@ -1,7 +1,7 @@
 import { hasErrors, type FieldErrors } from '../../domain/common/validation';
 import { isUsableMaster } from '../../domain/masterModels/MasterModel';
 import { copyStructure, countRules, type StructureParameter } from '../../domain/models/copyStructure';
-import { validateModelInput, type Model, type ModelFields, type ModelSourceInput } from '../../domain/models/Model';
+import { validateModelInput, type Model, type ModelFields, type ModelSourceInput, type NewModelInput } from '../../domain/models/Model';
 import { validateModelSizes } from '../../domain/sizes/ModelSize';
 import type { Uuid } from '../../shared/ids';
 import type { Repositories, UnitOfWork } from '../../ports/UnitOfWork';
@@ -62,7 +62,7 @@ const checkReferences = async (
   return errors;
 };
 
-interface ResolvedSource {
+export interface ResolvedSource {
   readonly sourceType: Model['sourceType'];
   readonly sourceMasterModelId: Uuid | null;
   readonly sourceModelId: Uuid | null;
@@ -136,6 +136,66 @@ const describe = async (repos: Repositories, source: Exclude<ModelSourceInput, {
   };
 };
 
+export type ModelSourceResolver = (repos: Repositories, errors: FieldErrors) => Promise<ResolvedSource>;
+
+/**
+ * Creates a model with its sizes and the parameters of its source, inside the caller's transaction
+ * (BR-01 – BR-03, BR-23). Errors of the source go on `errors` (field `sourceId`).
+ */
+export const insertNewModel = async (
+  repos: Repositories,
+  { clock, ids, logger }: Omit<ModelDeps, 'uow'>,
+  input: NewModelInput,
+  resolve: ModelSourceResolver,
+): Promise<Model> => {
+    const client = await repos.clients.get(input.clientId);
+    const { fields, errors } = validateModelInput(input);
+    // D-20: sizes and a base size are part of creating a model (BR-01).
+    const sizes = validateModelSizes(input);
+    const fieldErrors = { ...errors, ...sizes.errors };
+    if (client === null) fieldErrors['clientId'] = 'not_found';
+    if (hasErrors(fieldErrors) || client === null) throw validationFailed(fieldErrors);
+
+    const sizeCheck = await checkNewModelSizes(repos, sizes.fields);
+    const sourceErrors: FieldErrors = {};
+    const source = await resolve(repos, sourceErrors);
+    const referenceErrors = { ...(await checkReferences(repos, client.id, fields, null)), ...sizeCheck.errors, ...sourceErrors };
+    if (hasErrors(referenceErrors)) throw validationFailed(referenceErrors);
+
+    const now = clock.now();
+    const model: Model = {
+      id: ids.newId(),
+      clientId: client.id,
+      ...fields,
+      seasonId: fields.seasonId as Uuid,
+      modelTypeId: fields.modelTypeId as Uuid,
+      categoryId: fields.categoryId as Uuid | null,
+      sourceType: source.sourceType,
+      sourceMasterModelId: source.sourceMasterModelId,
+      sourceModelId: source.sourceModelId,
+      initialSizeSetId: sizeCheck.set?.id ?? null,
+      baseSizeId: sizes.fields.baseSizeId as Uuid,
+      archivedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    // One transaction: the model, its sizes and the copied parameters and rules – or nothing (BR-02, BR-03).
+    await repos.models.insert(model);
+    await insertNewModelSizes(repos, ids, model.id, sizes.fields, sizeCheck.set, now, source.sourceType === 'historical_import' ? 'historical_import' : null);
+    if (model.sourceType !== 'scratch') {
+      await insertModelStructure(repos, model.id, model.sourceType, copyStructure(source.structure, () => ids.newId()), now);
+    }
+    logger.info('model created', {
+      modelId: model.id,
+      clientId: client.id,
+      seasonId: model.seasonId,
+      source: model.sourceType,
+      sizes: sizes.fields.sizeIds.length,
+      parameters: source.structure.length,
+    });
+    return model;
+};
+
 export const makeModelUseCases = ({ uow, clock, ids, logger }: ModelDeps): ModelUseCases => {
   const run = createRunner(logger);
 
@@ -160,54 +220,9 @@ export const makeModelUseCases = ({ uow, clock, ids, logger }: ModelDeps): Model
 
     create: (input) =>
       run('models.create', () =>
-        uow.run(async (repos) => {
-          const client = await repos.clients.get(input.clientId);
-          const { fields, errors } = validateModelInput(input);
-          // D-20: sizes and a base size are part of creating a model (BR-01).
-          const sizes = validateModelSizes(input);
-          const fieldErrors = { ...errors, ...sizes.errors };
-          if (client === null) fieldErrors['clientId'] = 'not_found';
-          if (hasErrors(fieldErrors) || client === null) throw validationFailed(fieldErrors);
-
-          const sizeCheck = await checkNewModelSizes(repos, sizes.fields);
-          const sourceErrors: FieldErrors = {};
-          const source = await resolveSource(repos, input.source ?? { type: 'scratch' }, sourceErrors);
-          const referenceErrors = { ...(await checkReferences(repos, client.id, fields, null)), ...sizeCheck.errors, ...sourceErrors };
-          if (hasErrors(referenceErrors)) throw validationFailed(referenceErrors);
-
-          const now = clock.now();
-          const model: Model = {
-            id: ids.newId(),
-            clientId: client.id,
-            ...fields,
-            seasonId: fields.seasonId as Uuid,
-            modelTypeId: fields.modelTypeId as Uuid,
-            categoryId: fields.categoryId as Uuid | null,
-            sourceType: source.sourceType,
-            sourceMasterModelId: source.sourceMasterModelId,
-            sourceModelId: source.sourceModelId,
-            initialSizeSetId: sizeCheck.set?.id ?? null,
-            baseSizeId: sizes.fields.baseSizeId as Uuid,
-            archivedAt: null,
-            createdAt: now,
-            updatedAt: now,
-          };
-          // One transaction: the model, its sizes and the copied parameters and rules – or nothing (BR-02, BR-03).
-          await repos.models.insert(model);
-          await insertNewModelSizes(repos, ids, model.id, sizes.fields, sizeCheck.set, now);
-          if (model.sourceType === 'master' || model.sourceType === 'duplicate') {
-            await insertModelStructure(repos, model.id, model.sourceType, copyStructure(source.structure, () => ids.newId()), now);
-          }
-          logger.info('model created', {
-            modelId: model.id,
-            clientId: client.id,
-            seasonId: model.seasonId,
-            source: model.sourceType,
-            sizes: sizes.fields.sizeIds.length,
-            parameters: source.structure.length,
-          });
-          return model;
-        }),
+        uow.run((repos) =>
+          insertNewModel(repos, { clock, ids, logger }, input, (r, errors) => resolveSource(r, input.source ?? { type: 'scratch' }, errors)),
+        ),
       ),
 
     update: (id, input) =>
