@@ -24,6 +24,7 @@ paths:
 - כל migration רץ בתוך transaction. כישלון → rollback ועצירת הפעלת התוכנה עם הודעה ברורה.
 - לפני הרצת migration על מסד קיים – גיבוי אוטומטי (`backup_history.kind = 'pre_migration'`).
 - שינוי שאינו נתמך ב-`ALTER TABLE` (הוספת CHECK, שינוי FK) – בתבנית table-rebuild של SQLite: יצירת טבלה חדשה, העתקה, מחיקה, שינוי שם, `PRAGMA foreign_key_check`.
+  - חריג מתועד: כלל התאמה בין עמודות שנוספו ב-`ADD COLUMN` לעמודה קיימת (`models.source_*` ↔ `source_type`, migration 0007) נאכף ב-triggers `BEFORE INSERT` / `BEFORE UPDATE` במקום CHECK, כדי לא לבנות מחדש טבלה מרכזית שיש בה נתונים ו-FK רבים (`docs/03-data-model.md` §4).
 - תוכנה לא תפתח מסד שגרסת הסכמה שלו גבוהה מזו שהיא מכירה.
 
 ## foreign keys

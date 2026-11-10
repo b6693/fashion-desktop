@@ -332,6 +332,8 @@ describe('model sizes tab (BR-06, BR-07, D-20)', () => {
         modelTypeId: details.modelTypeId,
         categoryId: null,
         sourceType: 'scratch',
+        sourceMasterModelId: null,
+        sourceModelId: null,
         initialSizeSetId: null,
         baseSizeId: null,
         notes: null,

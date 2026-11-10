@@ -4,10 +4,19 @@ import { useToast } from '../../components/Toast';
 import { he } from '../../i18n/he';
 import { formatDateTime } from '../../lib/format';
 import { useUseCases } from '../../ServicesProvider';
-import { modelStatusLabel } from '../labels';
+import { fill, modelStatusLabel } from '../labels';
 import { ModelForm } from './ModelForm';
 
 const f = he.models.fields;
+
+/** AT-03, AT-04: the master (with its version) or the model it was copied from. */
+const sourceText = (model: ModelSummary): string => {
+  if (model.sourceType === 'master' && model.sourceMasterName !== null) {
+    return fill(he.modelSourceDetail.master, { name: model.sourceMasterName, version: model.sourceMasterVersion ?? '' });
+  }
+  if (model.sourceType === 'duplicate' && model.sourceModelName !== null) return fill(he.modelSourceDetail.duplicate, { name: model.sourceModelName });
+  return he.modelSource[model.sourceType];
+};
 
 /** Model card → General tab (docs/02-ui-spec.md §8.1). Client, source and sizes are read-only here (sizes tab). */
 export const ModelGeneralTab = ({ model, onSaved }: { model: ModelSummary; onSaved: () => void }) => {
@@ -60,7 +69,7 @@ export const ModelGeneralTab = ({ model, onSaved }: { model: ModelSummary; onSav
         <dt>{f.categoryId}</dt>
         <dd>{model.categoryName ?? he.app.none}</dd>
         <dt>{f.source}</dt>
-        <dd>{he.modelSource[model.sourceType]}</dd>
+        <dd>{sourceText(model)}</dd>
         <dt>{f.initialSizeSet}</dt>
         <dd>{model.initialSizeSetName ?? he.app.none}</dd>
         <dt>{f.baseSize}</dt>

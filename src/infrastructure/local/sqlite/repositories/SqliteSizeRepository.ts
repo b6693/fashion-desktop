@@ -35,7 +35,10 @@ const SIZE_SELECT = `
     + (SELECT COUNT(*) FROM range_grading_rules r WHERE r.from_size_id = z.id OR r.to_size_id = z.id)
     + (SELECT COUNT(*) FROM manual_grading_rules r WHERE r.from_size_id = z.id OR r.to_size_id = z.id)
     + (SELECT COUNT(*) FROM version_values x WHERE x.size_id = z.id)
-    + (SELECT COUNT(*) FROM measurement_versions v WHERE v.base_size_id = z.id) AS usage_count
+    + (SELECT COUNT(*) FROM measurement_versions v WHERE v.base_size_id = z.id)
+    + (SELECT COUNT(*) FROM master_models mm WHERE mm.base_size_id = z.id)
+    + (SELECT COUNT(*) FROM master_range_grading_rules r WHERE r.from_size_id = z.id OR r.to_size_id = z.id)
+    + (SELECT COUNT(*) FROM master_manual_grading_rules r WHERE r.from_size_id = z.id OR r.to_size_id = z.id) AS usage_count
   FROM sizes z`;
 
 const withUsage = (row: SqlRow): SizeWithUsage => ({ ...toSize(row), usageCount: asNumber(row['usage_count']) });
@@ -105,7 +108,8 @@ const toItemView = (row: SqlRow): SizeSetItemView => ({
 
 const SET_SELECT = `
   SELECT ss.*, b.label AS default_base_size_label,
-    (SELECT COUNT(*) FROM models m WHERE m.initial_size_set_id = ss.id) AS usage_count
+    (SELECT COUNT(*) FROM models m WHERE m.initial_size_set_id = ss.id)
+    + (SELECT COUNT(*) FROM master_models mm WHERE mm.size_set_id = ss.id) AS usage_count
   FROM size_sets ss
   LEFT JOIN sizes b ON b.id = ss.default_base_size_id`;
 

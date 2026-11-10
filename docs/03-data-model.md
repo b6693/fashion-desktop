@@ -118,7 +118,7 @@ application_settings, backup_history (עצמאיות)
 | notes | TEXT | לא | |
 | archived_at | TEXT | לא | ארכיון נפרד מהסטטוס; NULL = לא בארכיון (D-23) |
 
-- **CHECK:** `(source_type = 'master') = (source_master_model_id IS NOT NULL)`; `(source_type = 'duplicate') = (source_model_id IS NOT NULL)`; `source_model_id <> id`.
+- **CHECK:** `(source_type = 'master') = (source_master_model_id IS NOT NULL)`; `(source_type = 'duplicate') = (source_model_id IS NOT NULL)`; `source_model_id <> id`. העמודות `source_master_model_id`, `source_model_id` נוספות ב-`0007` ב-`ALTER TABLE ADD COLUMN`, וההתאמה נאכפת ב-triggers (`BEFORE INSERT` / `BEFORE UPDATE`) – בלי בנייה מחדש של טבלה שיש בה נתונים ו-FK רבים.
 - **FK:** `client_id → clients RESTRICT`; `(season_id, client_id) → seasons(id, client_id) RESTRICT` – מבטיח שהעונה שייכת ללקוחה; `source_master_model_id → master_models RESTRICT`; `source_model_id → models RESTRICT`; `model_type_id → model_types RESTRICT`; `category_id → model_categories RESTRICT`; `initial_size_set_id → size_sets RESTRICT`; `base_size_id → sizes RESTRICT`; `folder_file_reference_id → file_references ON DELETE SET NULL`.
 - **Indexes:** `client_id`, `season_id`, `status`, `updated_at`, `archived_at`, `model_type_id`, `category_id`, `source_master_model_id`, `source_model_id`.
 - **Unique:** `(id, client_id)` – יעד ל-FK מורכב מ-payments; `(season_id, model_number) WHERE model_number IS NOT NULL` (D-28).
@@ -327,7 +327,7 @@ application_settings, backup_history (עצמאיות)
 - **Indexes:** `family_id`, `status`, `model_type_id`.
 - **Unique:** `(family_id, version_number)`.
 - **מחיקה:** RESTRICT מצד models.source_master_model_id. בפועל – `archived`.
-- **עדכון:** מדיניות עריכה של גרסה קיימת – D-17.
+- **עדכון (D-17):** רק `name`, `status`, `notes`, `updated_at`. שאר השדות והפרמטרים קבועים; שינוי מבנה = רשומה חדשה באותה משפחה.
 
 ## 13. master_model_parameters
 
@@ -348,7 +348,7 @@ application_settings, backup_history (עצמאיות)
 
 - **FK:** `master_model_id → master_models ON DELETE CASCADE`; `dictionary_id → parameter_dictionary RESTRICT`.
 - **Indexes:** `(master_model_id, sort_order)`.
-- **מחיקה / עדכון:** לפי D-17.
+- **מחיקה / עדכון (D-17):** אין – נכתבים רק ביצירת הרשומה של דגם האב.
 
 ## 14. range_grading_rules
 

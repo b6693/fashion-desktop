@@ -67,6 +67,9 @@ export const ModelsPage = () => {
         <Link className="button" to={routes.newModel({ clientId, seasonId })}>
           {t.newModel}
         </Link>
+        <Link className="button button--secondary" to={routes.gallery()}>
+          {he.gallery.toGallery}
+        </Link>
       </div>
       <div className="filters">
         <TextField label={t.filters.search} value={search} onChange={setSearch} />

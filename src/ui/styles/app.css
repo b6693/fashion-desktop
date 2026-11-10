@@ -885,3 +885,66 @@ a.button {
   border: 1px solid var(--color-border);
   border-radius: 4px;
 }
+
+/* Stage 6 – model gallery (docs/02-ui-spec.md §6) and the master library (§9). */
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 1rem 0 0;
+  list-style: none;
+}
+
+.gallery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.gallery-card p {
+  margin: 0;
+}
+
+.gallery-card--chosen {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 2px var(--color-brand);
+}
+
+/* Placeholder until cover images (stage 7): the first letter of the model name. */
+.gallery-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 8rem;
+  margin-block-end: 0.5rem;
+  font-size: 3rem;
+  color: var(--color-muted);
+  background: var(--color-bg);
+  border-radius: var(--radius);
+}
+
+.gallery-name {
+  font-weight: 600;
+}
+
+.gallery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: auto;
+  padding-block-start: 0.5rem;
+}
+
+.master-family {
+  margin-block-end: 1.5rem;
+}
+
+.plain-list {
+  padding-inline-start: 1.25rem;
+}

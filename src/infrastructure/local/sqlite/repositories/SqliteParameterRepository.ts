@@ -25,7 +25,8 @@ const toEntry = (row: SqlRow): DictionaryEntry => ({
 });
 
 const DICTIONARY_SELECT = `
-  SELECT d.*, (SELECT COUNT(*) FROM model_parameters p WHERE p.dictionary_id = d.id) AS usage_count
+  SELECT d.*, (SELECT COUNT(*) FROM model_parameters p WHERE p.dictionary_id = d.id)
+    + (SELECT COUNT(*) FROM master_model_parameters mp WHERE mp.dictionary_id = d.id) AS usage_count
   FROM parameter_dictionary d`;
 
 const withUsage = (row: SqlRow): DictionaryEntryWithUsage => ({ ...toEntry(row), usageCount: asNumber(row['usage_count']) });
@@ -79,6 +80,8 @@ const toParameter = (row: SqlRow): ModelParameter => ({
   dictionaryId: row['dictionary_id'] === null ? null : asUuid(row['dictionary_id']),
   sortOrder: asNumber(row['sort_order']),
   source: row['source'] as ParameterSource,
+  sourceMasterParameterId: row['source_master_parameter_id'] === null ? null : asUuid(row['source_master_parameter_id']),
+  sourceModelParameterId: row['source_model_parameter_id'] === null ? null : asUuid(row['source_model_parameter_id']),
   baseValue: asNumberOrNull(row['base_value']),
   gradingMethod: row['grading_method'] === null ? null : (row['grading_method'] as GradingMethod),
   fixedIncrement: asNumberOrNull(row['fixed_increment']),
@@ -105,8 +108,9 @@ export class SqliteParameterRepository implements ParameterRepository {
   async insert(p: ModelParameter): Promise<void> {
     await this.db.execute(
       `INSERT INTO model_parameters (id, model_id, letter, name, dictionary_id, sort_order, source, base_value, grading_method,
-                                     fixed_increment, notes, removed_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                     fixed_increment, notes, removed_at, created_at, updated_at, source_master_parameter_id,
+                                     source_model_parameter_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         p.id,
         p.modelId,
@@ -122,11 +126,13 @@ export class SqliteParameterRepository implements ParameterRepository {
         p.removedAt,
         p.createdAt,
         p.updatedAt,
+        p.sourceMasterParameterId,
+        p.sourceModelParameterId,
       ],
     );
   }
 
-  // model_id and source never change (docs/03-data-model.md §11).
+  // model_id, source and source_* never change (docs/03-data-model.md §11).
   async update(p: ModelParameter): Promise<void> {
     await this.db.execute(
       `UPDATE model_parameters SET letter = ?, name = ?, dictionary_id = ?, sort_order = ?, base_value = ?, grading_method = ?,

@@ -34,6 +34,8 @@ const model: ModelSummary = {
   modelTypeId: uuid(4),
   categoryId: null,
   sourceType: 'scratch',
+  sourceMasterModelId: null,
+  sourceModelId: null,
   initialSizeSetId: null,
   baseSizeId: sizeId('6') as Uuid,
   notes: null,
@@ -49,6 +51,9 @@ const model: ModelSummary = {
   firstSizeLabel: '3',
   lastSizeLabel: '12',
   activeSizeCount: 8,
+  sourceMasterName: null,
+  sourceMasterVersion: null,
+  sourceModelName: null,
 };
 
 const parameter = (n: number, letter: string, name: string, extra: Partial<ModelParameter> = {}): ModelParameter => ({
@@ -59,6 +64,8 @@ const parameter = (n: number, letter: string, name: string, extra: Partial<Model
   dictionaryId: null,
   sortOrder: n,
   source: 'manual',
+  sourceMasterParameterId: null,
+  sourceModelParameterId: null,
   baseValue: null,
   gradingMethod: null,
   fixedIncrement: null,

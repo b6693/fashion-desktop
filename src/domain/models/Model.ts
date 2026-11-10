@@ -3,7 +3,7 @@ import type { IsoDateTime } from '../../shared/time';
 import type { ModelSizesInput } from '../sizes/ModelSize';
 import { cleanText, oneOf, optionalText, requireText, type FieldErrors } from '../common/validation';
 
-// Models [SYS §8–9, BP §7]; docs/03-data-model.md §4. Source models and files are added in stages 6 and 7.
+// Models [SYS §8–9, BP §7]; docs/03-data-model.md §4. Sources (master / duplicate) from stage 6; files in stage 7.
 
 /** [SYS §9] – order matters for display. */
 export const MODEL_STATUSES = [
@@ -33,6 +33,10 @@ export interface Model {
   readonly modelTypeId: Uuid;
   readonly categoryId: Uuid | null;
   readonly sourceType: ModelSourceType;
+  /** Set exactly when sourceType = master (BR-02). */
+  readonly sourceMasterModelId: Uuid | null;
+  /** Set exactly when sourceType = duplicate (BR-03). */
+  readonly sourceModelId: Uuid | null;
   /** Template the sizes were copied from; changing the set later does not affect the model [BP §7]. */
   readonly initialSizeSetId: Uuid | null;
   /** D-20: required from stage 2 and always an active size of the model; null only for stage 1 models. */
@@ -55,9 +59,17 @@ export interface ModelInput {
   readonly notes?: string | null;
 }
 
+/** Where a new model comes from (docs/02-ui-spec.md §7 step 2). Historical import – stage 6ב. */
+export type ModelSourceInput =
+  | { readonly type: 'scratch' }
+  | { readonly type: 'master'; readonly masterModelId: string }
+  | { readonly type: 'duplicate'; readonly sourceModelId: string };
+
 /** Creation also chooses the sizes and the base size (D-20, BR-01). */
 export interface NewModelInput extends ModelInput, ModelSizesInput {
   readonly clientId: string;
+  /** Default: scratch. */
+  readonly source?: ModelSourceInput;
 }
 
 export interface ModelFields {

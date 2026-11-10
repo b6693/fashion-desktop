@@ -29,7 +29,9 @@ export class SqliteLookupRepository implements LookupRepository {
   ) {
     const { table, modelColumn } = TABLES[kind];
     this.table = table;
-    this.select = `SELECT l.*, (SELECT COUNT(*) FROM models m WHERE m.${modelColumn} = l.id) AS usage_count FROM ${table} l`;
+    // Masters use the same column names (model_type_id, category_id).
+    this.select = `SELECT l.*, (SELECT COUNT(*) FROM models m WHERE m.${modelColumn} = l.id)
+      + (SELECT COUNT(*) FROM master_models mm WHERE mm.${modelColumn} = l.id) AS usage_count FROM ${table} l`;
   }
 
   private withUsage(row: SqlRow): LookupItemWithUsage {

@@ -139,13 +139,21 @@ src/ui/features/<x>/, src/ui/pages/
 
 **מטרה:** ספריית דגמי אב, יצירה מדגם אב, שמירה כדגם אב, גרסת דגם אב, שכפול דגם, גלריה לבחירה.
 
-**קבצים צפויים:** `0007_master_models.sql`; `src/domain/masterModels/`, `src/domain/models/copyStructure.ts` (העתקת פרמטרים, חוקים ומידות – טהור); `MasterModelRepository` + מימוש; use cases `createModelFromMaster`, `duplicateModel`, `saveModelAsMaster`, `createMasterVersionFromModel`; מסך ספריית דגמי אב, דיאלוג שמירה כדגם אב, אשף יצירה מלא, גלריית דגמים (מציין מקום לתמונות עד שלב 7).
+**קבצים צפויים:** `0007_master_models.sql` (טבלאות דגמי אב; `models.source_master_model_id`, `source_model_id` עם triggers להתאמה ל-`source_type`; `model_parameters.source_*_parameter_id`); `src/domain/masterModels/MasterModel.ts`, `src/domain/models/copyStructure.ts` (העתקת פרמטרים וחוקים – טהור); `MasterModelRepository` + מימוש; use cases `models.create` עם מקור (`scratch` / `master` / `duplicate`), `models.describeSource`, `masterModels.{list,get,update,saveFromModel}` ("שמירה כדגם אב" – חדש או גרסה חדשה במשפחה); מסך ספריית דגמי אב וכרטיס דגם אב (קריאה בלבד – D-17), דיאלוג שמירה כדגם אב, שלב "מקור" באשף, גלריית דגמים (מציין מקום לתמונות עד שלב 7). העתקת קובץ Illustrator בשכפול – שלב 7.
 
-**תלויות:** שלבים 3–5. החלטות: D-17, D-18, D-30.
+**תלויות:** שלבים 3–5. החלטות (הוכרעו): D-17, D-18 (חלקי), D-30.
 
 **בדיקות:** העתקה מלאה בכל כיוון; עצמאות; מזהים חדשים; UnitOfWork; משפחת גרסאות דגם אב; AT-03, AT-04.
 
 **תנאי סיום:** שלושת מסלולי היצירה עובדים מהאשף.
+
+## שלב 6ב – ייבוא טבלאות בסיס מ-Excel
+
+**מטרה:** העלאת טבלת בסיס מ-Excel ופירוקה לפרמטרים ולחוקי דירוג, עם שמות פרמטר ברירת מחדל שניתנים לשינוי (D-02, יכולת שאינה במקור).
+
+**היקף:** קריאת `.xlsx`; מסך תצוגה מקדימה – בחירת מידת בסיס, השיטה שזוהתה לכל פרמטר, סימון חריגות (מידה / אות כפולה, תא ריק, קפיצה שלילית או חריגה) ותיקון לפני שמירה; שמירה כדגם או כדגם אב. אין ייבוא שקט. ממצאי הדוגמאות – `07-open-decisions.md` D-02.
+
+**תלויות:** שלב 6. החלטות: D-02 (חלקי), D-03. פירוט הקבצים והבדיקות – ייקבע בתחילת השלב.
 
 ## שלב 7 – קבצים, Illustrator, תמונות, PDF
 

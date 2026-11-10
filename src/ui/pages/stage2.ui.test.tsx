@@ -105,6 +105,8 @@ const model: ModelSummary = {
   modelTypeId: sarafan.id,
   categoryId: null,
   sourceType: 'scratch',
+  sourceMasterModelId: null,
+  sourceModelId: null,
   initialSizeSetId: girlsSet.id,
   baseSizeId: sizeId('6'),
   notes: null,
@@ -120,6 +122,9 @@ const model: ModelSummary = {
   firstSizeLabel: '3',
   lastSizeLabel: '12',
   activeSizeCount: 8,
+  sourceMasterName: null,
+  sourceMasterVersion: null,
+  sourceModelName: null,
 };
 
 const modelSizes: ModelSizeView[] = sizes.map((s, i) => ({
@@ -227,6 +232,9 @@ describe('new model wizard – sizes step (docs/02 §7, D-20)', () => {
     await userEvent.type(screen.getByLabelText(new RegExp(`^${he.models.fields.name}`)), 'סרפן בנות');
     await screen.findByRole('option', { name: sarafan.name });
     await userEvent.selectOptions(screen.getByLabelText(new RegExp(`^${he.models.fields.modelTypeId}`)), sarafan.name);
+    await userEvent.click(screen.getByRole('button', { name: he.wizard.next }));
+    // Source step (stage 6): "from scratch" is the default.
+    expect(screen.getByRole('radio', { name: he.wizard.sourceOptions.scratch })).toBeChecked();
     await userEvent.click(screen.getByRole('button', { name: he.wizard.next }));
   };
 

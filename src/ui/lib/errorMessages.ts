@@ -12,6 +12,8 @@ const reasons: Readonly<Record<string, string>> = {
   season_has_models: he.seasons.deleteBlocked,
   lookup_in_use: he.lookups.deleteBlocked,
   model_has_versions: he.models.deleteBlocked,
+  model_has_duplicates: he.models.deleteBlocked,
+  model_is_master_source: he.models.deleteBlocked,
 };
 
 /** Hebrew message for an AppError code; unknown codes fall back to the generic message. */

@@ -11,6 +11,8 @@ import type { DictionaryEntry } from '../../domain/parameters/ParameterDictionar
 import type { ModelSize } from '../../domain/sizes/ModelSize';
 import type { WorkingTableCell } from '../../domain/workingTable/WorkingTableCell';
 import type { MeasurementVersion, VersionValue } from '../../domain/versions/Version';
+import type { MasterGradingRule, MasterModel, MasterParameter, MasterParameterRules } from '../../domain/masterModels/MasterModel';
+import type { MasterModelListFilter, MasterModelRepository, MasterModelSummary } from '../../ports/repositories/MasterModelRepository';
 import { sameSize, type Size, type SizeType } from '../../domain/sizes/Size';
 import type { SizeSet, SizeSetItem } from '../../domain/sizes/SizeSet';
 import type { ApplicationSetting, ApplicationSettingsRepository } from '../../ports/repositories/ApplicationSettingsRepository';
@@ -59,6 +61,10 @@ export interface Tables {
   workingTable: Map<string, WorkingTableCell>;
   versions: Map<string, MeasurementVersion>;
   versionValues: Map<string, VersionValue>;
+  masterModels: Map<string, MasterModel>;
+  masterParameters: Map<string, MasterParameter>;
+  masterRangeRules: Map<string, MasterGradingRule>;
+  masterManualRules: Map<string, MasterGradingRule>;
 }
 
 export const emptyTables = (): Tables => ({
@@ -79,6 +85,10 @@ export const emptyTables = (): Tables => ({
   workingTable: new Map(),
   versions: new Map(),
   versionValues: new Map(),
+  masterModels: new Map(),
+  masterParameters: new Map(),
+  masterRangeRules: new Map(),
+  masterManualRules: new Map(),
 });
 
 /** ON DELETE CASCADE of working table cells. */
@@ -195,6 +205,9 @@ class ModelRepo implements ModelRepository {
       firstSizeLabel: label(active[0]?.sizeId ?? null),
       lastSizeLabel: label(active.at(-1)?.sizeId ?? null),
       activeSizeCount: active.length,
+      sourceMasterName: model.sourceMasterModelId ? (this.t.masterModels.get(model.sourceMasterModelId)?.name ?? null) : null,
+      sourceMasterVersion: model.sourceMasterModelId ? (this.t.masterModels.get(model.sourceMasterModelId)?.versionNumber ?? null) : null,
+      sourceModelName: model.sourceModelId ? (this.t.models.get(model.sourceModelId)?.name ?? null) : null,
     };
   }
   async list(filter: ModelListFilter) {
@@ -236,6 +249,9 @@ class ModelRepo implements ModelRepository {
   async countOpen() {
     return [...this.t.models.values()].filter((m) => m.archivedAt === null && isOpenStatus(m.status)).length;
   }
+  async countDuplicatesOf(modelId: string) {
+    return [...this.t.models.values()].filter((m) => m.sourceModelId === modelId).length;
+  }
 }
 
 class LookupRepo implements LookupRepository {
@@ -248,7 +264,10 @@ class LookupRepo implements LookupRepository {
   }
   private withUsage(item: LookupItem): LookupItemWithUsage {
     const field = this.kind === 'modelTypes' ? 'modelTypeId' : 'categoryId';
-    return { ...item, usageCount: [...this.t.models.values()].filter((m) => m[field] === item.id).length };
+    const usageCount =
+      [...this.t.models.values()].filter((m) => m[field] === item.id).length +
+      [...this.t.masterModels.values()].filter((m) => m[field] === item.id).length;
+    return { ...item, usageCount };
   }
   async list() {
     return [...this.table.values()].sort((a, b) => a.sortOrder - b.sortOrder).map((i) => this.withUsage(i));
@@ -281,7 +300,9 @@ class SizeRepo implements SizeRepository {
       [...this.t.sizeSets.values()].filter((s) => s.defaultBaseSizeId === size.id).length +
       [...this.t.rangeRules.values(), ...this.t.manualRules.values()].filter((r) => r.fromSizeId === size.id || r.toSizeId === size.id).length +
       [...this.t.versionValues.values()].filter((v) => v.sizeId === size.id).length +
-      [...this.t.versions.values()].filter((v) => v.baseSizeId === size.id).length;
+      [...this.t.versions.values()].filter((v) => v.baseSizeId === size.id).length +
+      [...this.t.masterModels.values()].filter((m) => m.baseSizeId === size.id).length +
+      [...this.t.masterRangeRules.values(), ...this.t.masterManualRules.values()].filter((r) => r.fromSizeId === size.id || r.toSizeId === size.id).length;
     return { ...size, usageCount };
   }
   async list() {
@@ -319,7 +340,9 @@ class SizeSetRepo implements SizeSetRepository {
       ...set,
       items,
       defaultBaseSizeLabel: set.defaultBaseSizeId ? (this.t.sizes.get(set.defaultBaseSizeId)?.label ?? null) : null,
-      usageCount: [...this.t.models.values()].filter((m) => m.initialSizeSetId === set.id).length,
+      usageCount:
+        [...this.t.models.values()].filter((m) => m.initialSizeSetId === set.id).length +
+        [...this.t.masterModels.values()].filter((m) => m.sizeSetId === set.id).length,
     };
   }
   async list() {
@@ -379,7 +402,10 @@ class ModelSizeRepo implements ModelSizeRepository {
 class DictionaryRepo implements ParameterDictionaryRepository {
   constructor(private readonly t: Tables) {}
   private withUsage(entry: DictionaryEntry): DictionaryEntryWithUsage {
-    return { ...entry, usageCount: [...this.t.parameters.values()].filter((p) => p.dictionaryId === entry.id).length };
+    const usageCount =
+      [...this.t.parameters.values()].filter((p) => p.dictionaryId === entry.id).length +
+      [...this.t.masterParameters.values()].filter((p) => p.dictionaryId === entry.id).length;
+    return { ...entry, usageCount };
   }
   async list() {
     return [...this.t.parameterDictionary.values()].sort((a, b) => a.name.localeCompare(b.name)).map((e) => this.withUsage(e));
@@ -520,6 +546,78 @@ class VersionRepo implements VersionRepository {
   }
 }
 
+class MasterModelRepo implements MasterModelRepository {
+  constructor(private readonly t: Tables) {}
+  private summary(master: MasterModel): MasterModelSummary {
+    return {
+      ...master,
+      modelTypeName: this.t.modelTypes.get(master.modelTypeId)?.name ?? '',
+      categoryName: master.categoryId ? (this.t.modelCategories.get(master.categoryId)?.name ?? null) : null,
+      sizeSetName: this.t.sizeSets.get(master.sizeSetId)?.name ?? '',
+      baseSizeLabel: this.t.sizes.get(master.baseSizeId)?.label ?? '',
+      createdFromModelName: master.createdFromModelId ? (this.t.models.get(master.createdFromModelId)?.name ?? null) : null,
+      parameterCount: [...this.t.masterParameters.values()].filter((p) => p.masterModelId === master.id).length,
+      usageCount: [...this.t.models.values()].filter((m) => m.sourceMasterModelId === master.id).length,
+    };
+  }
+  async list(filter: MasterModelListFilter) {
+    return [...this.t.masterModels.values()]
+      .filter((m) => (filter.status ? m.status === filter.status : true))
+      .filter((m) => (filter.modelTypeId ? m.modelTypeId === filter.modelTypeId : true))
+      .filter((m) => (filter.categoryId ? m.categoryId === filter.categoryId : true))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.familyId.localeCompare(b.familyId) || a.versionNumber - b.versionNumber)
+      .map((m) => this.summary(m));
+  }
+  async get(id: string) {
+    const master = this.t.masterModels.get(id);
+    return master ? this.summary(master) : null;
+  }
+  async highestVersion(familyId: string) {
+    const numbers = [...this.t.masterModels.values()].filter((m) => m.familyId === familyId).map((m) => m.versionNumber);
+    return numbers.length > 0 ? Math.max(...numbers) : null;
+  }
+  async latestInFamily(familyId: string) {
+    return [...this.t.masterModels.values()].filter((m) => m.familyId === familyId).sort((a, b) => b.versionNumber - a.versionNumber)[0] ?? null;
+  }
+  async insert(master: MasterModel) {
+    // UNIQUE (family_id, version_number)
+    if ([...this.t.masterModels.values()].some((m) => m.familyId === master.familyId && m.versionNumber === master.versionNumber)) {
+      throw new Error('UNIQUE constraint failed: master_models.family_id, master_models.version_number');
+    }
+    this.t.masterModels.set(master.id, master);
+  }
+  async update(master: MasterModel) {
+    const current = this.t.masterModels.get(master.id);
+    if (!current) return;
+    // Only name, status and notes change (trigger in SQLite).
+    this.t.masterModels.set(master.id, { ...current, name: master.name, status: master.status, notes: master.notes, updatedAt: master.updatedAt });
+  }
+  async listParameters(masterModelId: string) {
+    return [...this.t.masterParameters.values()].filter((p) => p.masterModelId === masterModelId).sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+  async insertParameter(parameter: MasterParameter) {
+    this.t.masterParameters.set(parameter.id, parameter);
+  }
+  async listRules(masterModelId: string) {
+    const result: Record<string, MasterParameterRules> = {};
+    const bySort = (rows: MasterGradingRule[]) => rows.sort((a, b) => a.sortOrder - b.sortOrder);
+    for (const p of this.t.masterParameters.values()) {
+      if (p.masterModelId !== masterModelId) continue;
+      result[p.id] = {
+        ranges: bySort([...this.t.masterRangeRules.values()].filter((r) => r.masterParameterId === p.id)),
+        manual: bySort([...this.t.masterManualRules.values()].filter((r) => r.masterParameterId === p.id)),
+      };
+    }
+    return result;
+  }
+  async insertRule(kind: 'range' | 'manual', rule: MasterGradingRule) {
+    (kind === 'range' ? this.t.masterRangeRules : this.t.masterManualRules).set(rule.id, rule);
+  }
+  async countCreatedFromModel(modelId: string) {
+    return [...this.t.masterModels.values()].filter((m) => m.createdFromModelId === modelId).length;
+  }
+}
+
 export const createInMemoryRepositories = (t: Tables): Repositories => ({
   applicationSettings: new SettingsRepo(t),
   clients: new ClientRepo(t),
@@ -535,6 +633,7 @@ export const createInMemoryRepositories = (t: Tables): Repositories => ({
   gradingRules: new GradingRuleRepo(t),
   workingTable: new WorkingTableRepo(t),
   versions: new VersionRepo(t),
+  masterModels: new MasterModelRepo(t),
 });
 
 /** Transactional in-memory UnitOfWork: work runs on a copy that replaces the tables only on success. */

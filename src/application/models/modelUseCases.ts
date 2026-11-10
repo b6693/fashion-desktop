@@ -1,5 +1,7 @@
 import { hasErrors, type FieldErrors } from '../../domain/common/validation';
-import { validateModelInput, type Model, type ModelFields } from '../../domain/models/Model';
+import { isUsableMaster } from '../../domain/masterModels/MasterModel';
+import { copyStructure, countRules, type StructureParameter } from '../../domain/models/copyStructure';
+import { validateModelInput, type Model, type ModelFields, type ModelSourceInput } from '../../domain/models/Model';
 import { validateModelSizes } from '../../domain/sizes/ModelSize';
 import type { Uuid } from '../../shared/ids';
 import type { Repositories, UnitOfWork } from '../../ports/UnitOfWork';
@@ -7,9 +9,10 @@ import type { ModelSummary } from '../../ports/repositories/ModelRepository';
 import type { Clock } from '../../ports/services/Clock';
 import type { IdGenerator } from '../../ports/services/IdGenerator';
 import type { Logger } from '../../ports/services/Logger';
-import type { ModelUseCases } from '../UseCases';
+import type { ModelUseCases, SourceDefaults } from '../UseCases';
 import { createRunner, hasDependents, notFound, validationFailed } from '../common/useCaseRunner';
 import { checkNewModelSizes, insertNewModelSizes } from '../sizes/modelSizeUseCases';
+import { insertModelStructure, readMasterStructure, readModelStructure } from './structure';
 import { toModel } from './toModel';
 
 export interface ModelDeps {
@@ -59,6 +62,80 @@ const checkReferences = async (
   return errors;
 };
 
+interface ResolvedSource {
+  readonly sourceType: Model['sourceType'];
+  readonly sourceMasterModelId: Uuid | null;
+  readonly sourceModelId: Uuid | null;
+  readonly structure: StructureParameter[];
+}
+
+/**
+ * The source of a new model (docs/02-ui-spec.md §7 step 2). D-30: only an active master;
+ * a duplicate may come from any client and season (D-18). Errors go on the `sourceId` field.
+ */
+const resolveSource = async (repos: Repositories, source: ModelSourceInput, errors: FieldErrors): Promise<ResolvedSource> => {
+  const none: ResolvedSource = { sourceType: 'scratch', sourceMasterModelId: null, sourceModelId: null, structure: [] };
+  if (source.type === 'master') {
+    const master = await repos.masterModels.get(source.masterModelId);
+    if (master === null) errors['sourceId'] = 'not_found';
+    else if (!isUsableMaster(master)) errors['sourceId'] = 'inactive';
+    if (master === null || !isUsableMaster(master)) return none;
+    return { sourceType: 'master', sourceMasterModelId: master.id, sourceModelId: null, structure: await readMasterStructure(repos, master.id) };
+  }
+  if (source.type === 'duplicate') {
+    const original = await repos.models.get(source.sourceModelId);
+    if (original === null) {
+      errors['sourceId'] = 'not_found';
+      return none;
+    }
+    return { sourceType: 'duplicate', sourceMasterModelId: null, sourceModelId: original.id, structure: await readModelStructure(repos, original.id) };
+  }
+  return none;
+};
+
+/** Defaults the wizard offers for a source: sizes, base size, type, category and what will be copied. */
+const describe = async (repos: Repositories, source: Exclude<ModelSourceInput, { type: 'scratch' }>): Promise<SourceDefaults> => {
+  const activeSet = async (setId: string | null) => {
+    const set = setId === null ? null : await repos.sizeSets.get(setId);
+    return set !== null && set.isActive ? set : null;
+  };
+  if (source.type === 'master') {
+    const master = await repos.masterModels.get(source.masterModelId);
+    if (master === null) throw notFound('master_model', source.masterModelId);
+    if (!isUsableMaster(master)) throw validationFailed({ sourceId: 'inactive' });
+    const set = await repos.sizeSets.get(master.sizeSetId);
+    const sizeIds = (set?.items ?? []).filter((i) => i.isActive && i.sizeIsActive).map((i) => i.sizeId);
+    const structure = await readMasterStructure(repos, master.id);
+    return {
+      name: master.name,
+      versionNumber: master.versionNumber,
+      modelTypeId: master.modelTypeId,
+      categoryId: master.categoryId,
+      sizeSetId: (await activeSet(master.sizeSetId))?.id ?? null,
+      sizeIds,
+      baseSizeId: sizeIds.includes(master.baseSizeId) ? master.baseSizeId : null,
+      parameterCount: structure.length,
+      ruleCount: countRules(structure),
+    };
+  }
+  const original = await repos.models.get(source.sourceModelId);
+  if (original === null) throw notFound('model', source.sourceModelId);
+  // BR-03: the active sizes, in model order.
+  const sizeIds = (await repos.modelSizes.listByModel(original.id)).filter((s) => s.isActive).map((s) => s.sizeId);
+  const structure = await readModelStructure(repos, original.id);
+  return {
+    name: original.name,
+    versionNumber: null,
+    modelTypeId: original.modelTypeId,
+    categoryId: original.categoryId,
+    sizeSetId: (await activeSet(original.initialSizeSetId))?.id ?? null,
+    sizeIds,
+    baseSizeId: original.baseSizeId !== null && sizeIds.includes(original.baseSizeId) ? original.baseSizeId : null,
+    parameterCount: structure.length,
+    ruleCount: countRules(structure),
+  };
+};
+
 export const makeModelUseCases = ({ uow, clock, ids, logger }: ModelDeps): ModelUseCases => {
   const run = createRunner(logger);
 
@@ -79,6 +156,8 @@ export const makeModelUseCases = ({ uow, clock, ids, logger }: ModelDeps): Model
 
     get: (id) => run('models.get', () => uow.run((r) => requireModel(r, id))),
 
+    describeSource: (source) => run('models.describeSource', () => uow.run((r) => describe(r, source))),
+
     create: (input) =>
       run('models.create', () =>
         uow.run(async (repos) => {
@@ -91,7 +170,9 @@ export const makeModelUseCases = ({ uow, clock, ids, logger }: ModelDeps): Model
           if (hasErrors(fieldErrors) || client === null) throw validationFailed(fieldErrors);
 
           const sizeCheck = await checkNewModelSizes(repos, sizes.fields);
-          const referenceErrors = { ...(await checkReferences(repos, client.id, fields, null)), ...sizeCheck.errors };
+          const sourceErrors: FieldErrors = {};
+          const source = await resolveSource(repos, input.source ?? { type: 'scratch' }, sourceErrors);
+          const referenceErrors = { ...(await checkReferences(repos, client.id, fields, null)), ...sizeCheck.errors, ...sourceErrors };
           if (hasErrors(referenceErrors)) throw validationFailed(referenceErrors);
 
           const now = clock.now();
@@ -102,21 +183,28 @@ export const makeModelUseCases = ({ uow, clock, ids, logger }: ModelDeps): Model
             seasonId: fields.seasonId as Uuid,
             modelTypeId: fields.modelTypeId as Uuid,
             categoryId: fields.categoryId as Uuid | null,
-            sourceType: 'scratch',
+            sourceType: source.sourceType,
+            sourceMasterModelId: source.sourceMasterModelId,
+            sourceModelId: source.sourceModelId,
             initialSizeSetId: sizeCheck.set?.id ?? null,
             baseSizeId: sizes.fields.baseSizeId as Uuid,
             archivedAt: null,
             createdAt: now,
             updatedAt: now,
           };
-          // One transaction: the model and its sizes, or nothing.
+          // One transaction: the model, its sizes and the copied parameters and rules – or nothing (BR-02, BR-03).
           await repos.models.insert(model);
           await insertNewModelSizes(repos, ids, model.id, sizes.fields, sizeCheck.set, now);
+          if (model.sourceType === 'master' || model.sourceType === 'duplicate') {
+            await insertModelStructure(repos, model.id, model.sourceType, copyStructure(source.structure, () => ids.newId()), now);
+          }
           logger.info('model created', {
             modelId: model.id,
             clientId: client.id,
             seasonId: model.seasonId,
+            source: model.sourceType,
             sizes: sizes.fields.sizeIds.length,
+            parameters: source.structure.length,
           });
           return model;
         }),
@@ -158,6 +246,10 @@ export const makeModelUseCases = ({ uow, clock, ids, logger }: ModelDeps): Model
           // deletion through FK RESTRICT once they exist (stages 6, 8) – CONFLICT_FOREIGN_KEY.
           const versions = await repos.versions.listByModel(id);
           if (versions.length > 0) throw hasDependents('model_has_versions', versions.length);
+          const duplicates = await repos.models.countDuplicatesOf(id);
+          if (duplicates > 0) throw hasDependents('model_has_duplicates', duplicates);
+          const masters = await repos.masterModels.countCreatedFromModel(id);
+          if (masters > 0) throw hasDependents('model_is_master_source', masters);
           await repos.models.delete(id);
           logger.info('model deleted', { modelId: id });
           return null;

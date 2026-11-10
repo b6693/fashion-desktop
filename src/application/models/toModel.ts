@@ -13,6 +13,9 @@ export const toModel = (summary: ModelSummary): Model => {
     firstSizeLabel: _f,
     lastSizeLabel: _l,
     activeSizeCount: _a,
+    sourceMasterName: _m,
+    sourceMasterVersion: _v,
+    sourceModelName: _o,
     ...model
   } = summary;
   return model;

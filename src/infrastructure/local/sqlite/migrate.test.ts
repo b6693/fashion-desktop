@@ -23,15 +23,15 @@ describe('migrations', () => {
   });
   afterEach(() => db.cleanup());
 
-  it('brings an empty database to the latest version (6) with the stage 0–5 tables', async () => {
+  it('brings an empty database to the latest version (7) with the stage 0–6 tables', async () => {
     const executor = withErrorMapping(db.open());
     await configureConnection(executor);
 
     const outcome = await runMigrations(executor, MIGRATIONS, testLogger);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(6);
-    expect(outcome).toEqual({ fromVersion: 0, toVersion: 6 });
-    expect(await readSchemaVersion(executor)).toBe(6);
+    expect(LATEST_SCHEMA_VERSION).toBe(7);
+    expect(outcome).toEqual({ fromVersion: 0, toVersion: 7 });
+    expect(await readSchemaVersion(executor)).toBe(7);
     const tables = await executor.select<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     );
@@ -39,6 +39,10 @@ describe('migrations', () => {
       'application_settings',
       'clients',
       'manual_grading_rules',
+      'master_manual_grading_rules',
+      'master_model_parameters',
+      'master_models',
+      'master_range_grading_rules',
       'measurement_versions',
       'model_categories',
       'model_parameters',
@@ -119,11 +123,41 @@ describe('migrations', () => {
     await configureConnection(executor);
     await runMigrations(executor, MIGRATIONS.slice(0, 5), testLogger);
 
-    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 5, toVersion: 6 });
+    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 5, toVersion: LATEST_SCHEMA_VERSION });
     const columns = await executor.select<{ name: string }>("SELECT name FROM pragma_table_info('working_table_values')");
     expect(columns.map((c) => c.name)).toEqual(expect.arrayContaining(['correction_type', 'correction_note']));
     expect(columns.map((c) => c.name)).not.toContain('last_version_id');
     expect(await executor.select('SELECT COUNT(*) AS n FROM measurement_versions')).toEqual([{ n: 0 }]);
+  });
+
+  it('upgrades a stage 5 database (version 6): models keep their data with empty sources, the source triggers apply (0007)', async () => {
+    const executor = withErrorMapping(db.open());
+    await configureConnection(executor);
+    await runMigrations(executor, MIGRATIONS.slice(0, 6), testLogger);
+    const t = '2026-11-09T08:00:00.000Z';
+    await executor.execute("INSERT INTO clients (id, name, created_at, updated_at) VALUES ('c1', 'לקוחה', ?, ?)", [t, t]);
+    await executor.execute("INSERT INTO seasons (id, client_id, name, created_at, updated_at) VALUES ('s1', 'c1', 'חורף', ?, ?)", [t, t]);
+    const typeId = (await executor.select<{ id: string }>('SELECT id FROM model_types LIMIT 1'))[0]?.id ?? '';
+    await executor.execute(
+      "INSERT INTO models (id, client_id, season_id, name, model_type_id, source_type, created_at, updated_at) VALUES ('m1', 'c1', 's1', 'סרפן', ?, 'scratch', ?, ?)",
+      [typeId, t, t],
+    );
+
+    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 6, toVersion: 7 });
+    expect(await executor.select('SELECT name, source_type, source_master_model_id, source_model_id FROM models')).toEqual([
+      { name: 'סרפן', source_type: 'scratch', source_master_model_id: null, source_model_id: null },
+    ]);
+    const parameterColumns = await executor.select<{ name: string }>("SELECT name FROM pragma_table_info('model_parameters')");
+    expect(parameterColumns.map((c) => c.name)).toEqual(expect.arrayContaining(['source_master_parameter_id', 'source_model_parameter_id']));
+    // A duplicate without its source, or a change of source, is refused by the triggers.
+    await expect(
+      executor.execute(
+        "INSERT INTO models (id, client_id, season_id, name, model_type_id, source_type, created_at, updated_at) VALUES ('m2', 'c1', 's1', 'שכפול', ?, 'duplicate', ?, ?)",
+        [typeId, t, t],
+      ),
+    ).rejects.toThrow();
+    await expect(executor.execute("UPDATE models SET source_type = 'duplicate', source_model_id = 'm1' WHERE id = 'm1'")).rejects.toThrow();
+    expect(await executor.select('PRAGMA foreign_key_check')).toEqual([]);
   });
 
   it('seeds the initial model types and categories (D-25)', async () => {

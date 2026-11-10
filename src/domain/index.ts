@@ -2,6 +2,8 @@ export * from './common/validation';
 export * from './clients/Client';
 export * from './seasons/Season';
 export * from './models/Model';
+export * from './models/copyStructure';
+export * from './masterModels/MasterModel';
 export * from './lookups/LookupItem';
 export * from './sizes/Size';
 export * from './sizes/SizeSet';

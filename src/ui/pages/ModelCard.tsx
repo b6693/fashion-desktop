@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { ConfirmDialog } from '../components/Dialog';
 import { ActionError, ErrorView, LoadingView } from '../components/StatusViews';
 import { useToast } from '../components/Toast';
 import { modelStatusLabel } from '../features/labels';
 import { CorrectionsTab } from '../features/corrections/CorrectionsTab';
+import { SaveAsMasterDialog } from '../features/masterModels/SaveAsMasterDialog';
 import { ModelGeneralTab } from '../features/models/ModelGeneralTab';
 import { BaseValuesTab } from '../features/parameters/BaseValuesTab';
 import { GradingRulesTab } from '../features/parameters/GradingRulesTab';
@@ -48,6 +49,7 @@ export const ModelCardPage = () => {
   const navigate = useNavigate();
   const action = useSubmit();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [savingAsMaster, setSavingAsMaster] = useState(false);
   // The open tab lives in the URL (?tab=sizes) so it survives a reload.
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab') as Tab | null;
@@ -87,6 +89,12 @@ export const ModelCardPage = () => {
       </header>
       {archived && <p className="notice">{t.archivedNotice}</p>}
       <div className="toolbar">
+        <button type="button" className="button button--secondary" onClick={() => setSavingAsMaster(true)}>
+          {he.saveAsMaster.open}
+        </button>
+        <Link className="button button--secondary" to={routes.newModel({ duplicateOf: model.id })}>
+          {t.duplicate}
+        </Link>
         <button type="button" className="button button--secondary" onClick={toggleArchive} disabled={action.submitting}>
           {archived ? t.unarchive : t.archive}
         </button>
@@ -123,6 +131,16 @@ export const ModelCardPage = () => {
         {tab === 'corrections' && <CorrectionsTab modelId={model.id} />}
       </div>
 
+      {savingAsMaster && (
+        <SaveAsMasterDialog
+          model={model}
+          onClose={() => setSavingAsMaster(false)}
+          onSaved={(message) => {
+            setSavingAsMaster(false);
+            toast(message);
+          }}
+        />
+      )}
       {confirmDelete && (
         <ConfirmDialog
           title={t.deleteTitle}

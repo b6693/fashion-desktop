@@ -17,6 +17,10 @@ export interface ModelParameter {
   readonly dictionaryId: Uuid | null;
   readonly sortOrder: number;
   readonly source: ParameterSource;
+  /** The master parameter it was copied from (BR-02); null when that master is gone or for other sources. */
+  readonly sourceMasterParameterId: Uuid | null;
+  /** The parameter it was duplicated from (BR-03). */
+  readonly sourceModelParameterId: Uuid | null;
   /** Value at the base size; required for calculation (BR-08d). Full precision (D-16). */
   readonly baseValue: number | null;
   readonly gradingMethod: GradingMethod | null;

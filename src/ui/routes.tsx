@@ -8,6 +8,9 @@ import { ComingSoonPage } from './pages/ComingSoon';
 import { DashboardPage } from './pages/Dashboard';
 import { HealthCheckPage } from './pages/HealthCheck';
 import { ModelCardPage } from './pages/ModelCard';
+import { MasterModelCardPage } from './pages/MasterModelCard';
+import { MasterModelsPage } from './pages/MasterModels';
+import { ModelGalleryPage } from './pages/ModelGallery';
 import { ModelsPage } from './pages/Models';
 import { NewModelPage } from './pages/NewModel';
 import { SeasonPage } from './pages/Season';
@@ -31,9 +34,11 @@ export const routes = {
   clientCard: (clientId: string) => `/clients/${id(clientId)}`,
   season: (seasonId: string) => `/seasons/${id(seasonId)}`,
   models: (query: { clientId?: string; seasonId?: string } = {}) => withQuery('/models', query),
-  newModel: (query: { clientId?: string; seasonId?: string } = {}) => withQuery('/models/new', query),
+  newModel: (query: { clientId?: string; seasonId?: string; masterId?: string; duplicateOf?: string } = {}) => withQuery('/models/new', query),
+  gallery: () => '/models/gallery',
   modelCard: (modelId: string) => `/models/${id(modelId)}`,
   masterModels: () => '/master-models',
+  masterModelCard: (masterModelId: string) => `/master-models/${id(masterModelId)}`,
   payments: () => '/payments',
   settings: () => '/settings',
   backup: () => '/backup',
@@ -72,10 +77,12 @@ export const appRoutes: RouteObject[] = [
       { path: '/seasons/:seasonId', element: <SeasonPage /> },
       { path: '/models', element: <ModelsPage /> },
       { path: '/models/new', element: <NewModelPage /> },
+      { path: '/models/gallery', element: <ModelGalleryPage /> },
       { path: '/models/:modelId', element: <ModelCardPage /> },
       { path: routes.settings(), element: <SettingsPage /> },
+      { path: routes.masterModels(), element: <MasterModelsPage /> },
+      { path: '/master-models/:masterModelId', element: <MasterModelCardPage /> },
       // Not built yet – later stages.
-      { path: routes.masterModels(), element: <ComingSoonPage title={he.nav.masterModels} /> },
       { path: routes.payments(), element: <ComingSoonPage title={he.nav.payments} /> },
       { path: routes.backup(), element: <ComingSoonPage title={he.nav.backup} /> },
       { path: routes.healthCheck(), element: <HealthCheckPage /> },

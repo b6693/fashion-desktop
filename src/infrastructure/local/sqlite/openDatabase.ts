@@ -15,6 +15,7 @@ import {
 } from './repositories/SqliteParameterRepository';
 import { SqliteSeasonRepository } from './repositories/SqliteSeasonRepository';
 import { SqliteVersionRepository } from './repositories/SqliteVersionRepository';
+import { SqliteMasterModelRepository } from './repositories/SqliteMasterModelRepository';
 import { SqliteWorkingTableRepository } from './repositories/SqliteWorkingTableRepository';
 import { SqliteModelSizeRepository, SqliteSizeRepository, SqliteSizeSetRepository } from './repositories/SqliteSizeRepository';
 import { configureConnection } from './connection';
@@ -40,6 +41,7 @@ export const createRepositories = (executor: SqlExecutor): Repositories => ({
   gradingRules: new SqliteGradingRuleRepository(executor),
   workingTable: new SqliteWorkingTableRepository(executor),
   versions: new SqliteVersionRepository(executor),
+  masterModels: new SqliteMasterModelRepository(executor),
 });
 
 export interface OpenedDatabase {

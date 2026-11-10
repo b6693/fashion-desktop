@@ -7,11 +7,23 @@ import { useUseCases } from '../../ServicesProvider';
 import { fill, modelStatusLabel } from '../labels';
 import type { ModelFormValues } from './ModelDetailsFields';
 import type { WizardSizes } from './WizardSizesStep';
+import { SourceCopies, type WizardSource } from './WizardSourceStep';
+import type { SourceDefaults } from '../../../application/UseCases';
 
 const f = he.models.fields;
 
 /** Wizard step 5 – what will be created (docs/02-ui-spec.md §7). */
-export const WizardSummary = ({ details, sizes }: { details: ModelFormValues; sizes: WizardSizes }) => {
+export const WizardSummary = ({
+  details,
+  source,
+  defaults,
+  sizes,
+}: {
+  details: ModelFormValues;
+  source: WizardSource;
+  defaults: SourceDefaults | null;
+  sizes: WizardSizes;
+}) => {
   const useCases = useUseCases();
   const load = useCallback(
     () =>
@@ -48,7 +60,10 @@ export const WizardSummary = ({ details, sizes }: { details: ModelFormValues; si
       <dt>{f.status}</dt>
       <dd>{modelStatusLabel(details.status)}</dd>
       <dt>{f.source}</dt>
-      <dd>{he.modelSource.scratch}</dd>
+      <dd>
+        {he.modelSource[source.type]}
+        {source.type !== 'scratch' && defaults && <SourceCopies defaults={defaults} />}
+      </dd>
       <dt>{f.initialSizeSet}</dt>
       <dd>{sets.find((s) => s.id === sizes.sizeSetId)?.name ?? he.app.none}</dd>
       <dt>{he.sizeSets.fields.sizeIds}</dt>

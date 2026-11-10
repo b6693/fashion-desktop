@@ -109,6 +109,8 @@ export const makeParameterUseCases = ({ uow, clock, ids, logger }: ParameterDeps
             dictionaryId: fields.dictionaryId as Uuid | null,
             sortOrder: existing.length + 1,
             source: 'manual',
+            sourceMasterParameterId: null,
+            sourceModelParameterId: null,
             baseValue: null,
             gradingMethod: null,
             fixedIncrement: null,

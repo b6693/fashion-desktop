@@ -7,7 +7,9 @@ import type { ExportFormat, ExportKind } from '../domain/export/exportTable';
 import type { MeasurementVersion, VersionInput, VersionValue } from '../domain/versions/Version';
 import type { BlockingIssue, IntegrityReport } from '../domain/grading/integrity';
 import type { GradingIssue, GradingRulesInput, GradingWarning, SizeRef, Transition } from '../domain/grading/rules';
-import type { Model, ModelInput, NewModelInput } from '../domain/models/Model';
+import type { Model, ModelInput, ModelSourceInput, NewModelInput } from '../domain/models/Model';
+import type { MasterDetailsInput, MasterGradingRule, MasterModel, MasterParameter, SaveAsMasterInput } from '../domain/masterModels/MasterModel';
+import type { MasterModelListFilter, MasterModelSummary } from '../ports/repositories/MasterModelRepository';
 import type { ModelParameter, ParameterInput } from '../domain/parameters/ModelParameter';
 import type { DictionaryEntry, DictionaryEntryInput } from '../domain/parameters/ParameterDictionary';
 import type { CalculationMode } from '../domain/workingTable/overrideRules';
@@ -90,11 +92,31 @@ export interface SeasonUseCases {
   delete(id: string): Promise<Result<null>>;
 }
 
+/** What the wizard proposes for a master or a duplicate source (docs/02-ui-spec.md §7). */
+export interface SourceDefaults {
+  readonly name: string;
+  /** Master version; null for a duplicate. */
+  readonly versionNumber: number | null;
+  readonly modelTypeId: string;
+  readonly categoryId: string | null;
+  /** Null when the source has no set or the set is inactive. */
+  readonly sizeSetId: string | null;
+  /** Active sizes in order. */
+  readonly sizeIds: readonly string[];
+  readonly baseSizeId: string | null;
+  readonly parameterCount: number;
+  readonly ruleCount: number;
+}
+
 export interface ModelUseCases {
   list(filter?: ModelListFilter): Promise<Result<ModelSummary[]>>;
   get(id: string): Promise<Result<ModelSummary>>;
-  /** Source "scratch" with its sizes and base size (BR-01, D-20), in one transaction. Files: stage 7. */
+  /**
+   * From scratch (BR-01), from an active master (BR-02, D-30) or as a duplicate (BR-03), with its sizes
+   * and base size (D-20) – one transaction. Files: stage 7.
+   */
   create(input: NewModelInput): Promise<Result<Model>>;
+  describeSource(source: Exclude<ModelSourceInput, { type: 'scratch' }>): Promise<Result<SourceDefaults>>;
   update(id: string, input: ModelInput): Promise<Result<Model>>;
   archive(id: string): Promise<Result<Model>>;
   unarchive(id: string): Promise<Result<Model>>;
@@ -316,6 +338,31 @@ export interface DashboardUseCases {
   getSummary(): Promise<Result<DashboardSummary>>;
 }
 
+export interface MasterParameterView extends MasterParameter {
+  readonly ranges: readonly MasterGradingRule[];
+  readonly manual: readonly MasterGradingRule[];
+}
+
+export interface MasterModelDetail {
+  readonly master: MasterModelSummary;
+  /** The set's sizes in set order. */
+  readonly sizes: readonly { readonly id: string; readonly label: string }[];
+  readonly parameters: readonly MasterParameterView[];
+  /** Labels of every size the rules mention (rules may point outside the set). */
+  readonly sizeLabels: Readonly<Record<string, string>>;
+  /** All versions of the family, oldest first. */
+  readonly family: readonly MasterModelSummary[];
+}
+
+export interface MasterModelUseCases {
+  list(filter?: MasterModelListFilter): Promise<Result<MasterModelSummary[]>>;
+  get(id: string): Promise<Result<MasterModelDetail>>;
+  /** D-17: name, status and notes only. An active master needs a grading method on every parameter. */
+  update(id: string, input: MasterDetailsInput): Promise<Result<MasterModel>>;
+  /** BR-04 (new master, version 1) / BR-05 (new version of a family) – one transaction. */
+  saveFromModel(input: SaveAsMasterInput): Promise<Result<MasterModel>>;
+}
+
 export interface UseCases {
   readonly system: SystemUseCases;
   readonly clients: ClientUseCases;
@@ -331,5 +378,6 @@ export interface UseCases {
   readonly gradingRules: GradingRuleUseCases;
   readonly workingTable: WorkingTableUseCases;
   readonly versions: VersionUseCases;
+  readonly masterModels: MasterModelUseCases;
   readonly dashboard: DashboardUseCases;
 }

@@ -8,6 +8,7 @@ import type { UseCases } from './UseCases';
 import { makeClientUseCases } from './clients/clientUseCases';
 import { makeDashboardUseCases } from './dashboard/dashboardUseCases';
 import { makeLookupUseCases } from './lookups/lookupUseCases';
+import { makeMasterModelUseCases } from './masterModels/masterModelUseCases';
 import { makeModelUseCases } from './models/modelUseCases';
 import { makeDictionaryUseCases } from './parameters/dictionaryUseCases';
 import { makeGradingRuleUseCases } from './parameters/gradingRuleUseCases';
@@ -52,5 +53,6 @@ export const createUseCases = (deps: UseCaseDeps): UseCases => ({
   gradingRules: makeGradingRuleUseCases(deps),
   workingTable: makeWorkingTableUseCases(deps),
   versions: makeVersionUseCases(deps),
+  masterModels: makeMasterModelUseCases(deps),
   dashboard: makeDashboardUseCases(deps),
 });

@@ -56,6 +56,8 @@ const model: ModelSummary = {
   modelTypeId: uuid(4),
   categoryId: null,
   sourceType: 'scratch',
+  sourceMasterModelId: null,
+  sourceModelId: null,
   initialSizeSetId: null,
   baseSizeId: null,
   notes: null,
@@ -71,6 +73,9 @@ const model: ModelSummary = {
   firstSizeLabel: null,
   lastSizeLabel: null,
   activeSizeCount: 0,
+  sourceMasterName: null,
+  sourceMasterVersion: null,
+  sourceModelName: null,
 };
 
 const sarafan: LookupItemWithUsage = { id: uuid(4), name: 'סרפן', sortOrder: 1, isActive: true, createdAt: T, updatedAt: T, usageCount: 1 };

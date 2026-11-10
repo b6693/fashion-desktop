@@ -85,6 +85,9 @@ describe('stage 1 on SQLite', () => {
         firstSizeLabel: '6',
         lastSizeLabel: '6',
         activeSizeCount: 1,
+        sourceMasterName: null,
+        sourceMasterVersion: null,
+        sourceModelName: null,
       });
       expect(value(await reopened.dashboard.getSummary())).toEqual({ activeClientCount: 2, openModelCount: 1 });
     });

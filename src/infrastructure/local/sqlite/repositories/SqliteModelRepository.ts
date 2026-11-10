@@ -13,14 +13,17 @@ const SUMMARY_SELECT = `
          ss.name AS initial_size_set_name, b.label AS base_size_label,
          ${activeSizeLabel('ASC')} AS first_size_label,
          ${activeSizeLabel('DESC')} AS last_size_label,
-         (SELECT COUNT(*) FROM model_sizes ms WHERE ms.model_id = m.id AND ms.is_active = 1) AS active_size_count
+         (SELECT COUNT(*) FROM model_sizes ms WHERE ms.model_id = m.id AND ms.is_active = 1) AS active_size_count,
+         mm.name AS source_master_name, mm.version_number AS source_master_version, src.name AS source_model_name
   FROM models m
   JOIN clients c ON c.id = m.client_id
   JOIN seasons s ON s.id = m.season_id
   JOIN model_types t ON t.id = m.model_type_id
   LEFT JOIN model_categories g ON g.id = m.category_id
   LEFT JOIN size_sets ss ON ss.id = m.initial_size_set_id
-  LEFT JOIN sizes b ON b.id = m.base_size_id`;
+  LEFT JOIN sizes b ON b.id = m.base_size_id
+  LEFT JOIN master_models mm ON mm.id = m.source_master_model_id
+  LEFT JOIN models src ON src.id = m.source_model_id`;
 
 const toModel = (row: SqlRow): Model => ({
   id: asUuid(row['id']),
@@ -32,6 +35,8 @@ const toModel = (row: SqlRow): Model => ({
   modelTypeId: asUuid(row['model_type_id']),
   categoryId: row['category_id'] === null ? null : asUuid(row['category_id']),
   sourceType: row['source_type'] as ModelSourceType,
+  sourceMasterModelId: row['source_master_model_id'] === null ? null : asUuid(row['source_master_model_id']),
+  sourceModelId: row['source_model_id'] === null ? null : asUuid(row['source_model_id']),
   initialSizeSetId: row['initial_size_set_id'] === null ? null : asUuid(row['initial_size_set_id']),
   baseSizeId: row['base_size_id'] === null ? null : asUuid(row['base_size_id']),
   notes: asTextOrNull(row['notes']),
@@ -51,9 +56,12 @@ const toSummary = (row: SqlRow): ModelSummary => ({
   firstSizeLabel: asTextOrNull(row['first_size_label']),
   lastSizeLabel: asTextOrNull(row['last_size_label']),
   activeSizeCount: asNumber(row['active_size_count']),
+  sourceMasterName: asTextOrNull(row['source_master_name']),
+  sourceMasterVersion: row['source_master_version'] === null ? null : asNumber(row['source_master_version']),
+  sourceModelName: asTextOrNull(row['source_model_name']),
 });
 
-// Editable columns; client_id, source_type and initial_size_set_id are fixed after creation (docs/03-data-model.md §4).
+// Editable columns; client_id, source_* and initial_size_set_id are fixed after creation (docs/03-data-model.md §4).
 const params = (m: Model): SqlValue[] => [
   m.seasonId,
   m.name,
@@ -105,9 +113,10 @@ export class SqliteModelRepository implements ModelRepository {
   async insert(m: Model): Promise<void> {
     await this.db.execute(
       `INSERT INTO models (season_id, name, model_number, status, model_type_id, category_id, notes, base_size_id,
-                           archived_at, updated_at, id, client_id, source_type, initial_size_set_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [...params(m), m.clientId, m.sourceType, m.initialSizeSetId, m.createdAt],
+                           archived_at, updated_at, id, client_id, source_type, initial_size_set_id, created_at,
+                           source_master_model_id, source_model_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [...params(m), m.clientId, m.sourceType, m.initialSizeSetId, m.createdAt, m.sourceMasterModelId, m.sourceModelId],
     );
   }
 
@@ -128,6 +137,11 @@ export class SqliteModelRepository implements ModelRepository {
     const [row] = await this.db.select(
       "SELECT COUNT(*) AS n FROM models WHERE archived_at IS NULL AND status <> 'completed'",
     );
+    return Number(row?.['n'] ?? 0);
+  }
+
+  async countDuplicatesOf(modelId: string): Promise<number> {
+    const [row] = await this.db.select('SELECT COUNT(*) AS n FROM models WHERE source_model_id = ?', [modelId]);
     return Number(row?.['n'] ?? 0);
   }
 }

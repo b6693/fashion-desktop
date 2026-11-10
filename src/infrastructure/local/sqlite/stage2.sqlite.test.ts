@@ -128,6 +128,8 @@ describe('stage 2 on SQLite', () => {
             status: 'draft',
             categoryId: null,
             sourceType: 'scratch',
+            sourceMasterModelId: null,
+            sourceModelId: null,
             initialSizeSetId: null,
             baseSizeId: null,
             notes: null,

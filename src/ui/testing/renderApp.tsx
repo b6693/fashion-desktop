@@ -33,6 +33,7 @@ export const mockUseCases = (overrides: UseCaseOverrides = {}): UseCases => ({
   gradingRules: group('gradingRules', overrides.gradingRules),
   workingTable: group('workingTable', overrides.workingTable),
   versions: group('versions', overrides.versions),
+  masterModels: group('masterModels', overrides.masterModels),
   dashboard: group('dashboard', overrides.dashboard),
 });
 
