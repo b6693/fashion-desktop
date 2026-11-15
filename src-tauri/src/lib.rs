@@ -1,14 +1,19 @@
 //! Tauri host: window, plugins and infrastructure commands only. No business logic (CLAUDE.md).
 
 mod db;
+mod device_settings;
 mod export;
 mod import;
+mod workspace;
 
 use db::{Database, DbError, ExecuteResult, Row};
 use export::ExportError;
+use device_settings::{DeviceSettings, SettingsError};
 use import::ImportError;
+use workspace::{ImportedFile, WorkspaceError};
 use serde_json::Value as Json;
-use tauri::{Manager, State};
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
 // `async` runs the commands off the main thread so database work never blocks the window.
@@ -40,6 +45,58 @@ fn import_read_file(path: String) -> Result<Vec<u8>, ImportError> {
     import::read_import(std::path::Path::new(&path))
 }
 
+fn device_settings_path(app: &AppHandle) -> Result<std::path::PathBuf, SettingsError> {
+    let dir = app.path().app_data_dir().map_err(|e| SettingsError::Io(std::io::Error::other(e.to_string())))?;
+    Ok(dir.join("device-settings.json"))
+}
+
+/// docs/00-architecture.md §10: workspace and backup folders of this computer.
+#[tauri::command(async)]
+fn device_settings_read(app: AppHandle) -> Result<DeviceSettings, SettingsError> {
+    device_settings::read(&device_settings_path(&app)?)
+}
+
+#[tauri::command(async)]
+fn device_settings_write(app: AppHandle, settings: DeviceSettings) -> Result<(), SettingsError> {
+    device_settings::write(&device_settings_path(&app)?, &settings)
+}
+
+// D-09: disk operations limited to the workspace folder (src-tauri/src/workspace.rs).
+
+#[tauri::command(async)]
+fn workspace_exists(root: String, key: String) -> Result<bool, WorkspaceError> {
+    workspace::exists(&root, &key)
+}
+
+#[tauri::command(async)]
+fn workspace_key_of(root: String, path: String) -> Result<Option<String>, WorkspaceError> {
+    workspace::key_of(&root, &path)
+}
+
+#[tauri::command(async)]
+fn workspace_import_file(root: String, source: String, folder_key: String) -> Result<ImportedFile, WorkspaceError> {
+    workspace::import_file(&root, &source, &folder_key)
+}
+
+#[tauri::command(async)]
+fn workspace_copy_file(root: String, key: String, folder_key: String) -> Result<ImportedFile, WorkspaceError> {
+    workspace::copy_file(&root, &key, &folder_key)
+}
+
+#[tauri::command(async)]
+fn workspace_read_image(root: String, key: String) -> Result<Vec<u8>, WorkspaceError> {
+    workspace::read_image(&root, &key)
+}
+
+/// D-38: opens a workspace file in its Windows application (Illustrator for .ai) or a folder in Explorer.
+#[tauri::command(async)]
+fn workspace_open(app: AppHandle, root: String, key: String) -> Result<(), WorkspaceError> {
+    let path = workspace::existing_path(&root, &key)?;
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| WorkspaceError::Io(std::io::Error::other(e.to_string())))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -54,13 +111,29 @@ pub fn run() {
         )
         // "Save as" dialog for exports (D-11), "Open" dialog for the Excel import (BR-23).
         .plugin(tauri_plugin_dialog::init())
+        // Opening workspace files and folders from Rust only (D-38); no opener permission for JavaScript.
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // %APPDATA%\com.middatova.app\data\app.db – never in a cloud-synced folder (docs/00-architecture.md §9).
             let path = app.path().app_data_dir()?.join("data").join("app.db");
             app.manage(Database::open(&path)?);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![db_execute, db_select, db_execute_batch, export_write_file, import_read_file])
+        .invoke_handler(tauri::generate_handler![
+            db_execute,
+            db_select,
+            db_execute_batch,
+            export_write_file,
+            import_read_file,
+            device_settings_read,
+            device_settings_write,
+            workspace_exists,
+            workspace_key_of,
+            workspace_import_file,
+            workspace_copy_file,
+            workspace_read_image,
+            workspace_open
+        ])
         .run(tauri::generate_context!())
         .expect("error while running the application");
 }

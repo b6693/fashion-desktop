@@ -6,6 +6,8 @@ import { ActionError, ErrorView, LoadingView } from '../components/StatusViews';
 import { useToast } from '../components/Toast';
 import { modelStatusLabel } from '../features/labels';
 import { CorrectionsTab } from '../features/corrections/CorrectionsTab';
+import { FilesTab } from '../features/files/FilesTab';
+import { ModelCover } from '../features/files/ModelCover';
 import { SaveAsMasterDialog } from '../features/masterModels/SaveAsMasterDialog';
 import { ModelGeneralTab } from '../features/models/ModelGeneralTab';
 import { BaseValuesTab } from '../features/parameters/BaseValuesTab';
@@ -23,7 +25,7 @@ import { useUseCases } from '../ServicesProvider';
 
 const t = he.models;
 
-// docs/02-ui-spec.md §8 – all twelve tabs are listed; stage 5 adds versions and corrections.
+// docs/02-ui-spec.md §8 – all twelve tabs are listed; stage 7 adds files.
 const TABS = [
   'general',
   'files',
@@ -39,7 +41,7 @@ const TABS = [
   'timeEntries',
 ] as const;
 type Tab = (typeof TABS)[number];
-const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'sizes', 'parameters', 'baseSize', 'gradingRules', 'workingTable', 'versions', 'corrections']);
+const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'files', 'sizes', 'parameters', 'baseSize', 'gradingRules', 'workingTable', 'versions', 'corrections']);
 
 /** Model card (docs/02-ui-spec.md §8): header, actions (archive / delete – D-23) and the tabs built so far. */
 export const ModelCardPage = () => {
@@ -50,6 +52,8 @@ export const ModelCardPage = () => {
   const action = useSubmit();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [savingAsMaster, setSavingAsMaster] = useState(false);
+  // Bumped when the cover changes so the header image reloads.
+  const [coverVersion, setCoverVersion] = useState(0);
   // The open tab lives in the URL (?tab=sizes) so it survives a reload.
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab') as Tab | null;
@@ -81,6 +85,7 @@ export const ModelCardPage = () => {
         ]}
       />
       <header className="model-header">
+        <ModelCover key={coverVersion} modelId={model.id} name={model.name} className="model-cover" />
         <h1>
           {model.name} {model.modelNumber && <bdi dir="ltr" className="muted">{model.modelNumber}</bdi>}
         </h1>
@@ -122,6 +127,7 @@ export const ModelCardPage = () => {
       </div>
       <div role="tabpanel" aria-label={t.tabs[tab]}>
         {tab === 'general' && <ModelGeneralTab model={model} onSaved={() => void reload()} />}
+        {tab === 'files' && <FilesTab modelId={model.id} onCoverChanged={() => setCoverVersion((v) => v + 1)} />}
         {tab === 'sizes' && <ModelSizesTab model={model} onChanged={() => void reload()} />}
         {tab === 'parameters' && <ParametersTab modelId={model.id} />}
         {tab === 'baseSize' && <BaseValuesTab model={model} />}

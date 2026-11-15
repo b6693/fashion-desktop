@@ -993,3 +993,35 @@ a.button {
   white-space: pre;
   font-variant-numeric: tabular-nums;
 }
+
+/* Stage 7 – cover images (docs/02-ui-spec.md §6, §8) and the files tab (§8.2). */
+
+img.gallery-cover {
+  inline-size: 100%;
+  object-fit: contain;
+}
+
+.model-cover {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 4rem;
+  block-size: 4rem;
+  font-size: 1.75rem;
+  color: var(--color-muted);
+  object-fit: cover;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.files-tab section {
+  margin-block-end: 1.5rem;
+}
+
+.files-tab .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}

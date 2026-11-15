@@ -9,6 +9,7 @@ import { useAsyncResult } from '../../lib/useAsyncResult';
 import { routes } from '../../routes';
 import { useUseCases } from '../../ServicesProvider';
 import { modelStatusLabel } from '../labels';
+import { ModelCover } from '../files/ModelCover';
 
 const t = he.gallery;
 
@@ -53,9 +54,7 @@ export const ModelGallery = ({ selectedId, onPick }: { selectedId?: string; onPi
             const chosen = model.id === selectedId;
             return (
               <li key={model.id} className={chosen ? 'gallery-card gallery-card--chosen' : 'gallery-card'}>
-                <div className="gallery-cover" role="img" aria-label={t.noCover}>
-                  <span aria-hidden="true">{model.name.slice(0, 1)}</span>
-                </div>
+                <ModelCover modelId={model.id} name={model.name} />
                 <p className="gallery-name">
                   {model.name} {model.modelNumber && <bdi dir="ltr" className="muted">{model.modelNumber}</bdi>}
                 </p>

@@ -9,6 +9,8 @@ export type AppErrorCode =
   | 'DB_SCHEMA_TOO_NEW'
   | 'DB_MIGRATION_FAILED'
   | 'DB_SELF_TEST_FAILED'
+  | 'FILE_NOT_FOUND'
+  | 'FILE_ERROR'
   | 'CAPABILITY_UNAVAILABLE'
   | 'INTERNAL';
 

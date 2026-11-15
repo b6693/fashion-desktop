@@ -8,7 +8,7 @@ import type { Logger } from '../../ports/services/Logger';
 
 export type Runner = <T>(name: string, work: () => Promise<T>) => Promise<Result<T>>;
 
-const EXPECTED = new Set(['VALIDATION_FAILED', 'NOT_FOUND', 'CONFLICT_UNIQUE', 'CONFLICT_FOREIGN_KEY']);
+const EXPECTED = new Set(['VALIDATION_FAILED', 'NOT_FOUND', 'CONFLICT_UNIQUE', 'CONFLICT_FOREIGN_KEY', 'FILE_NOT_FOUND']);
 
 export const createRunner =
   (logger: Logger): Runner =>

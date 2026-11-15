@@ -13,6 +13,8 @@ import type { WorkingTableCell } from '../../domain/workingTable/WorkingTableCel
 import type { MeasurementVersion, VersionValue } from '../../domain/versions/Version';
 import type { MasterGradingRule, MasterModel, MasterParameter, MasterParameterRules } from '../../domain/masterModels/MasterModel';
 import type { MasterModelListFilter, MasterModelRepository, MasterModelSummary } from '../../ports/repositories/MasterModelRepository';
+import type { FileReference, ModelFile } from '../../domain/files/FileReference';
+import type { FileReferenceRepository, ModelFileView } from '../../ports/repositories/FileReferenceRepository';
 import { sameSize, type Size, type SizeType } from '../../domain/sizes/Size';
 import type { SizeSet, SizeSetItem } from '../../domain/sizes/SizeSet';
 import type { ApplicationSetting, ApplicationSettingsRepository } from '../../ports/repositories/ApplicationSettingsRepository';
@@ -65,6 +67,10 @@ export interface Tables {
   masterParameters: Map<string, MasterParameter>;
   masterRangeRules: Map<string, MasterGradingRule>;
   masterManualRules: Map<string, MasterGradingRule>;
+  fileReferences: Map<string, FileReference>;
+  modelFiles: Map<string, ModelFile>;
+  /** models.folder_file_reference_id */
+  modelFolders: Map<string, string>;
 }
 
 export const emptyTables = (): Tables => ({
@@ -89,6 +95,9 @@ export const emptyTables = (): Tables => ({
   masterParameters: new Map(),
   masterRangeRules: new Map(),
   masterManualRules: new Map(),
+  fileReferences: new Map(),
+  modelFiles: new Map(),
+  modelFolders: new Map(),
 });
 
 /** ON DELETE CASCADE of working table cells. */
@@ -240,6 +249,8 @@ class ModelRepo implements ModelRepository {
     // ON DELETE CASCADE
     for (const s of [...this.t.modelSizes.values()]) if (s.modelId === id) this.t.modelSizes.delete(s.id);
     deleteCellsWhere(this.t, (c) => c.modelId === id);
+    for (const f of [...this.t.modelFiles.values()]) if (f.modelId === id) this.t.modelFiles.delete(f.id);
+    this.t.modelFolders.delete(id);
     for (const p of [...this.t.parameters.values()]) {
       if (p.modelId !== id) continue;
       this.t.parameters.delete(p.id);
@@ -618,6 +629,69 @@ class MasterModelRepo implements MasterModelRepository {
   }
 }
 
+class FileReferenceRepo implements FileReferenceRepository {
+  constructor(private readonly t: Tables) {}
+  private view(file: ModelFile): ModelFileView {
+    const reference = this.t.fileReferences.get(file.fileReferenceId);
+    if (!reference) throw new Error('FOREIGN KEY constraint failed');
+    return { ...file, reference };
+  }
+  async getReference(id: string) {
+    return this.t.fileReferences.get(id) ?? null;
+  }
+  async findByKey(storageKey: string) {
+    return [...this.t.fileReferences.values()].find((r) => r.storageKey === storageKey) ?? null;
+  }
+  async insertReference(reference: FileReference) {
+    // UNIQUE (storage_provider, storage_key)
+    if ([...this.t.fileReferences.values()].some((r) => r.storageKey === reference.storageKey)) {
+      throw new Error('UNIQUE constraint failed: file_references.storage_provider, file_references.storage_key');
+    }
+    this.t.fileReferences.set(reference.id, reference);
+  }
+  async updateReference(reference: FileReference) {
+    this.t.fileReferences.set(reference.id, reference);
+  }
+  async deleteReference(id: string) {
+    this.t.fileReferences.delete(id);
+  }
+  async countUsage(id: string) {
+    return [...this.t.modelFiles.values()].filter((f) => f.fileReferenceId === id).length + [...this.t.modelFolders.values()].filter((r) => r === id).length;
+  }
+  async listModelFiles(modelId: string) {
+    return [...this.t.modelFiles.values()]
+      .filter((f) => f.modelId === modelId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((f) => this.view(f));
+  }
+  async getModelFile(id: string) {
+    const file = this.t.modelFiles.get(id);
+    return file ? this.view(file) : null;
+  }
+  async insertModelFile(file: ModelFile) {
+    const others = [...this.t.modelFiles.values()].filter((f) => f.modelId === file.modelId);
+    if (others.some((f) => f.fileReferenceId === file.fileReferenceId)) throw new Error('UNIQUE constraint failed: model_files.model_id, model_files.file_reference_id');
+    if ((file.role === 'cover' || file.role === 'illustrator_main') && others.some((f) => f.role === file.role)) throw new Error('UNIQUE constraint failed: model_files.model_id');
+    this.t.modelFiles.set(file.id, file);
+  }
+  async updateModelFile(file: ModelFile) {
+    const others = [...this.t.modelFiles.values()].filter((f) => f.modelId === file.modelId && f.id !== file.id);
+    if ((file.role === 'cover' || file.role === 'illustrator_main') && others.some((f) => f.role === file.role)) throw new Error('UNIQUE constraint failed: model_files.model_id');
+    this.t.modelFiles.set(file.id, file);
+  }
+  async deleteModelFile(id: string) {
+    this.t.modelFiles.delete(id);
+  }
+  async getModelFolder(modelId: string) {
+    const id = this.t.modelFolders.get(modelId);
+    return id ? (this.t.fileReferences.get(id) ?? null) : null;
+  }
+  async setModelFolder(modelId: string, referenceId: string | null) {
+    if (referenceId === null) this.t.modelFolders.delete(modelId);
+    else this.t.modelFolders.set(modelId, referenceId);
+  }
+}
+
 export const createInMemoryRepositories = (t: Tables): Repositories => ({
   applicationSettings: new SettingsRepo(t),
   clients: new ClientRepo(t),
@@ -634,6 +708,7 @@ export const createInMemoryRepositories = (t: Tables): Repositories => ({
   workingTable: new WorkingTableRepo(t),
   versions: new VersionRepo(t),
   masterModels: new MasterModelRepo(t),
+  files: new FileReferenceRepo(t),
 });
 
 /** Transactional in-memory UnitOfWork: work runs on a copy that replaces the tables only on success. */

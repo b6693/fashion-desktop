@@ -14,6 +14,7 @@ import { he } from '../i18n/he';
 import { errorMessage } from '../lib/errorMessages';
 import { fieldErrorMessages, type FieldErrorMessages } from '../lib/fieldErrors';
 import { useSubmit } from '../lib/useSubmit';
+import { prepareNewModel } from '../features/files/prepareNewModel';
 import { routes } from '../routes';
 import { useCapabilities, useUseCases } from '../ServicesProvider';
 
@@ -104,7 +105,8 @@ export const ImportBaseTablePage = () => {
     const result = await saving.submit(() => useCases.baseTableImport.save({ table: preview.table, choices: toImportChoices(preview.table, choices), target }));
     if (!result) return;
     if (result.ok) {
-      toast(result.value.kind === 'model' ? t.savedModel : t.savedMaster);
+      const notes = result.value.kind === 'model' ? await prepareNewModel(useCases, result.value.id) : [];
+      toast([result.value.kind === 'model' ? t.savedModel : t.savedMaster, ...notes].join(' '));
       navigate(result.value.kind === 'model' ? routes.modelCard(result.value.id) : routes.masterModelCard(result.value.id));
       return;
     }

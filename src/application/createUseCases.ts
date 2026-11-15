@@ -2,13 +2,19 @@ import type { UnitOfWork } from '../ports/UnitOfWork';
 import type { Clock } from '../ports/services/Clock';
 import type { ExportService } from '../ports/services/ExportService';
 import type { ImportService } from '../ports/services/ImportService';
+import type { AppSettingsService } from '../ports/services/AppSettingsService';
+import type { DialogService } from '../ports/services/DialogService';
+import type { ExternalApplicationService } from '../ports/services/ExternalApplicationService';
+import type { FileService } from '../ports/services/FileService';
 import type { DatabaseDiagnostics } from '../ports/services/DatabaseDiagnostics';
 import type { IdGenerator } from '../ports/services/IdGenerator';
 import type { Logger } from '../ports/services/Logger';
 import type { UseCases } from './UseCases';
 import { makeClientUseCases } from './clients/clientUseCases';
 import { makeDashboardUseCases } from './dashboard/dashboardUseCases';
+import { makeFileUseCases } from './files/fileUseCases';
 import { makeBaseTableImportUseCases } from './import/baseTableImportUseCases';
+import { makeSettingsUseCases } from './settings/settingsUseCases';
 import { makeLookupUseCases } from './lookups/lookupUseCases';
 import { makeMasterModelUseCases } from './masterModels/masterModelUseCases';
 import { makeModelUseCases } from './models/modelUseCases';
@@ -36,6 +42,11 @@ export interface UseCaseDeps {
   readonly exportService?: ExportService;
   /** BR-23: picking an Excel file to import; absent where the runtime cannot (capability canImportFile). */
   readonly importService?: ImportService;
+  /** Stage 7 (D-09, D-38): absent where the runtime has no local files. */
+  readonly fileService?: FileService;
+  readonly dialogService?: DialogService;
+  readonly externalApps?: ExternalApplicationService;
+  readonly appSettings?: AppSettingsService;
 }
 
 export const createUseCases = (deps: UseCaseDeps): UseCases => ({
@@ -59,5 +70,7 @@ export const createUseCases = (deps: UseCaseDeps): UseCases => ({
   versions: makeVersionUseCases(deps),
   masterModels: makeMasterModelUseCases(deps),
   baseTableImport: makeBaseTableImportUseCases(deps),
+  files: makeFileUseCases(deps),
+  settings: makeSettingsUseCases(deps),
   dashboard: makeDashboardUseCases(deps),
 });

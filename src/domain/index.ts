@@ -20,3 +20,4 @@ export * from './corrections/Correction';
 export * from './versions/Version';
 export * from './versions/buildSnapshot';
 export * from './export/exportTable';
+export * from './files/FileReference';

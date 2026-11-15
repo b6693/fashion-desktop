@@ -11,6 +11,9 @@ import type { Model, ModelInput, ModelSourceInput, NewModelInput } from '../doma
 import type { MasterDetailsInput, MasterGradingRule, MasterModel, MasterParameter, SaveAsMasterInput } from '../domain/masterModels/MasterModel';
 import type { MasterModelListFilter, MasterModelSummary } from '../ports/repositories/MasterModelRepository';
 import type { BaseTable } from '../domain/import/baseTable';
+import type { FileReference } from '../domain/files/FileReference';
+import type { ModelFileView } from '../ports/repositories/FileReferenceRepository';
+import type { DeviceSettings } from '../ports/services/AppSettingsService';
 import type { ImportChoices } from '../domain/import/deriveGrading';
 import type { ModelParameter, ParameterInput } from '../domain/parameters/ModelParameter';
 import type { DictionaryEntry, DictionaryEntryInput } from '../domain/parameters/ParameterDictionary';
@@ -391,6 +394,50 @@ export interface BaseTableImportUseCases {
   save(input: BaseTableImportInput): Promise<Result<{ readonly kind: 'model' | 'master'; readonly id: string }>>;
 }
 
+export interface ModelFileItem extends ModelFileView {
+  /** The file is not on disk any more (checked only when a workspace folder is set). */
+  readonly missing: boolean;
+}
+
+/** The files tab (docs/02-ui-spec.md §8.2). */
+export interface ModelFilesView {
+  readonly workspaceSet: boolean;
+  readonly folder: { readonly reference: FileReference; readonly missing: boolean } | null;
+  readonly files: readonly ModelFileItem[];
+}
+
+/** After creating a duplicate: the Illustrator files copied next to the source files (D-09, D-18). */
+export interface NewModelFilesOutcome {
+  readonly workspaceSet: boolean;
+  readonly copiedFiles: number;
+  readonly failedFiles: number;
+}
+
+/** Model folders and files (D-09, D-38). Methods returning null: the user cancelled the dialog. */
+export interface FileUseCases {
+  list(modelId: string): Promise<Result<ModelFilesView>>;
+  /** Called after models.create; never fails the creation – problems come back as counts. */
+  prepareNewModel(modelId: string): Promise<Result<NewModelFilesOutcome>>;
+  /** An existing folder inside the workspace; it may be shared by several models (D-09). */
+  linkModelFolder(modelId: string): Promise<Result<FileReference | null>>;
+  /** D-09: linked in place from inside the workspace; from outside copied into the model folder (picked when none). */
+  attach(modelId: string): Promise<Result<ModelFileView | null>>;
+  open(modelFileId: string): Promise<Result<null>>;
+  openFolder(modelId: string): Promise<Result<null>>;
+  relink(modelFileId: string): Promise<Result<ModelFileView | null>>;
+  /** Removes the link only; the file on disk stays. */
+  unlink(modelFileId: string): Promise<Result<null>>;
+  setCover(modelFileId: string): Promise<Result<ModelFileView>>;
+  /** The cover as a data URL; null when there is none or it cannot be read. */
+  coverImage(modelId: string): Promise<Result<string | null>>;
+}
+
+export interface SettingsUseCases {
+  getDevice(): Promise<Result<DeviceSettings>>;
+  /** Opens a folder dialog; null when cancelled. */
+  chooseWorkspace(): Promise<Result<DeviceSettings | null>>;
+}
+
 export interface UseCases {
   readonly system: SystemUseCases;
   readonly clients: ClientUseCases;
@@ -408,5 +455,7 @@ export interface UseCases {
   readonly versions: VersionUseCases;
   readonly masterModels: MasterModelUseCases;
   readonly baseTableImport: BaseTableImportUseCases;
+  readonly files: FileUseCases;
+  readonly settings: SettingsUseCases;
   readonly dashboard: DashboardUseCases;
 }

@@ -176,27 +176,20 @@ render(<ServicesProvider value={services}><App/></ServicesProvider>)
 - אין נתיב Windows מוחלט ואין אות כונן בלוגיקה העסקית או בטבלאות העסקיות.
 - תיקיית הדגם היא `FileReference` עם `fileType = folder`.
 - תרגום `storageKey` → מיקום פיזי: רק `TauriFileService`, לפי `workspaceRoot` מ-`AppSettingsService`.
-- קובץ שהמשתמשת בוחרת מחוץ לתיקיית העבודה – מועתק לתיקיית הדגם לפני הקישור (D-09). אין קישור לנתיב חיצוני.
+- קובץ שהמשתמשת בוחרת מחוץ לתיקיית העבודה – מועתק לתיקייה שקושרה לדגם לפני הקישור (D-09). אין קישור לנתיב חיצוני.
 - טבלאות: `file_references`, `model_files` (`03-data-model.md`).
 
 ### 7.2 תיקיית עבודה (workspace root)
 
 - תיקייה אחת שהמשתמשת בוחרת בהגדרות; יכולה להיות בתוך Google Drive / OneDrive מסונכרן. הסנכרון באחריות לקוח הסנכרון של Windows; התוכנה לא מתקשרת עם הענן.
 - נשמרת בהגדרות המכשיר (§10), לא במסד – כך ששחזור במחשב אחר אינו מביא נתיב שגוי.
-- מבנה מוצע (סופי לפי D-09):
-
-```
-<workspaceRoot>/
-  clients/<client-slug>/<season-slug>/<model-slug>/
-    main.ai
-    cover/  inspiration/  pdf/  attachments/  exports/
-```
-
-- slug = שם מנוקה לתווים חוקיים ב-Windows + מזהה קצר. שינוי שם ישות אינו משנה את התיקייה.
+- מבנה (D-09, הוכרע 2026-11-15): התוכנה אינה יוצרת תיקיות ואינה כופה מבנה. תיקיית העבודה = התיקייה שמכילה את תיקיות הלקוחות (יכולה להיות שורש כונן, למשל `C:\`); המבנה בתוכה של המשתמשת ומשתנה מלקוחה ללקוחה.
+- קובץ בתוך תיקיית העבודה מקושר במקומו. לדגם אפשר לקשר תיקייה קיימת (גם תיקייה משותפת לכל דגמי העונה). קובץ מחוץ לתיקיית העבודה מועתק לתיקייה שקושרה לדגם (קובץ בשם זהה – מתווסף מספר); אין תיקייה – נבחרת בדיאלוג ונקשרת לדגם.
+- כל פעולות הדיסק – פקודות Rust (`src-tauri/src/workspace.rs`) שמקבלות את תיקיית העבודה ו-`storageKey`, ומסרבות לכל נתיב מחוצה לה (`..`, נתיב מוחלט, אות כונן). הפקודות אינן מוחקות ואינן מעבירות קבצים.
 
 ### 7.3 Illustrator
 
-- פתיחה – `ExternalApplicationService.openFile(fileReference)`: בדיקת קיום, ופתיחה דרך שיוך הקבצים של Windows. המשתמשת עורכת ושומרת כרגיל; התוכנה לא מעתיקה ולא נועלת את הקובץ.
+- פתיחה – `ExternalApplicationService.openFile(fileReference)`: בדיקת קיום, ופתיחה דרך שיוך הקבצים של Windows (crate `tauri-plugin-opener` בצד Rust בלבד; אין הרשאת opener ל-JavaScript). המשתמשת עורכת ושומרת כרגיל; התוכנה לא מעתיקה ולא נועלת את הקובץ.
 - פתיחת תיקייה – `ExternalApplicationService.openFolder(fileReference)` ב-Explorer.
 - יכולת מקומית בלבד: הכפתור מוצג רק כש-`capabilities.canOpenLocalFile` (D-38).
 - קובץ חסר → `AppError` עם `code = FILE_NOT_FOUND` ואפשרות "קשר מחדש".
@@ -239,7 +232,7 @@ ModelCardPage → useModel(id) → useCases.getModel(id) → ModelRepository.get
 | סוג | מיקום | מנוהל ע"י |
 |---|---|---|
 | מסד נתונים | `%APPDATA%\com.middatova.app\data\app.db` | קבוע |
-| הגדרות מכשיר: `workspaceRoot`, `backupDir` | `%APPDATA%\com.middatova.app\device-settings.json` | `AppSettingsService` |
+| הגדרות מכשיר: `workspaceRoot`, `backupDir` | `%APPDATA%\com.middatova.app\device-settings.json` (פקודות `device_settings_read` / `device_settings_write`) | `AppSettingsService` |
 | הגדרות תוכנה ניידות (תצוגה, גיבוי אוטומטי) | טבלת `application_settings` | `AppSettingsService` |
 | קובצי עבודה | `<workspaceRoot>` | `FileService` |
 | גיבויים | `<backupDir>` | `BackupService` |

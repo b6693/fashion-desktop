@@ -1,4 +1,4 @@
-// Interface only. Implemented when a stage first needs a native dialog (stage 7).
+// Native "open" dialogs (stage 7). A handle is opaque to the business logic – only FileService reads it.
 
 export interface PickFileOptions {
   readonly title: string;

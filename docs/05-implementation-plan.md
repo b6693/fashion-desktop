@@ -167,9 +167,9 @@ src/ui/features/<x>/, src/ui/pages/
 
 **מטרה:** `FileReference`, תיקיית עבודה, תיקיית דגם, הוספת קבצים, פתיחת Illustrator ותיקייה דרך `ExternalApplicationService`, תמונת שער בגלריה.
 
-**קבצים צפויים:** `0008_file_references.sql` (file_references, model_files; `models.folder_file_reference_id`); `src/domain/files/` (`FileReference`, ולידציית `storageKey`, יצירת slug); `FileReferenceRepository` + מימוש; `src/infrastructure/local/tauri/{TauriFileService,TauriExternalApplicationService,TauriDialogService}.ts`; use cases `createModelFolder`, `attachFileToModel`, `openModelFile`, `relinkFile`; לשונית קבצים; הגדרות – תיקיית עבודה; אשף הפעלה ראשונה.
+**קבצים צפויים:** `0008_file_references.sql` (file_references, model_files; `models.folder_file_reference_id`); `src/domain/files/` (`FileReference`, ולידציית `storageKey`, סוג קובץ לפי סיומת); `FileReferenceRepository` + מימוש; `src/infrastructure/local/tauri/{TauriFileService,TauriExternalApplicationService,TauriDialogService,TauriAppSettingsService}.ts`; `src-tauri/src/workspace.rs` (פקודות דיסק מוגבלות לתיקיית העבודה) ו-`device_settings.rs`; use cases `files.{list,prepareNewModel,linkModelFolder,attach,open,openFolder,relink,unlink,setCover,coverImage}` (ללא יצירת תיקיות – D-09), `settings.{getDevice,chooseWorkspace}`; העתקת קובצי AI בשכפול (D-18); לשונית קבצים; הגדרות – תיקיית עבודה; תמונת שער בגלריה ובכרטיס. אשף הפעלה ראשונה – שלב 9 (יחד עם תיקיית הגיבויים והשחזור).
 
-**תלויות:** שלב 6. החלטות: D-09 (חוסמת), D-18, D-38.
+**תלויות:** שלב 6. החלטות (הוכרעו): D-09, D-18 (חלקי), D-38. חבילות: `tauri-plugin-opener` 2.7.2 (Rust בלבד).
 
 **בדיקות:** ולידציית `storageKey` (דוחה נתיב מוחלט, אות כונן, `\`, `..`); slug בטוח ל-Windows; use cases עם `FileService` מדומה; קובץ חסר → `FILE_NOT_FOUND`; כפתור Illustrator מוצג רק כש-capability זמינה; הקובץ בדיסק לא נמחק בהסרת קישור; AT-18.
 

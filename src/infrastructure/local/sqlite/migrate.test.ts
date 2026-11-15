@@ -23,21 +23,22 @@ describe('migrations', () => {
   });
   afterEach(() => db.cleanup());
 
-  it('brings an empty database to the latest version (7) with the stage 0–6 tables', async () => {
+  it('brings an empty database to the latest version (8) with the stage 0–7 tables', async () => {
     const executor = withErrorMapping(db.open());
     await configureConnection(executor);
 
     const outcome = await runMigrations(executor, MIGRATIONS, testLogger);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(7);
-    expect(outcome).toEqual({ fromVersion: 0, toVersion: 7 });
-    expect(await readSchemaVersion(executor)).toBe(7);
+    expect(LATEST_SCHEMA_VERSION).toBe(8);
+    expect(outcome).toEqual({ fromVersion: 0, toVersion: 8 });
+    expect(await readSchemaVersion(executor)).toBe(8);
     const tables = await executor.select<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     );
     expect(tables.map((t) => t.name)).toEqual([
       'application_settings',
       'clients',
+      'file_references',
       'manual_grading_rules',
       'master_manual_grading_rules',
       'master_model_parameters',
@@ -45,6 +46,7 @@ describe('migrations', () => {
       'master_range_grading_rules',
       'measurement_versions',
       'model_categories',
+      'model_files',
       'model_parameters',
       'model_sizes',
       'model_types',
@@ -143,7 +145,7 @@ describe('migrations', () => {
       [typeId, t, t],
     );
 
-    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 6, toVersion: 7 });
+    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 6, toVersion: LATEST_SCHEMA_VERSION });
     expect(await executor.select('SELECT name, source_type, source_master_model_id, source_model_id FROM models')).toEqual([
       { name: 'סרפן', source_type: 'scratch', source_master_model_id: null, source_model_id: null },
     ]);

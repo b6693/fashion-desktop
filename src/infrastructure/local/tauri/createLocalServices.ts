@@ -9,6 +9,10 @@ import { CryptoIdGenerator } from './CryptoIdGenerator';
 import { SystemClock } from './SystemClock';
 import { TauriLogger } from './TauriLogger';
 import { TauriExportService } from './TauriExportService';
+import { TauriAppSettingsService } from './TauriAppSettingsService';
+import { TauriDialogService } from './TauriDialogService';
+import { TauriExternalApplicationService } from './TauriExternalApplicationService';
+import { TauriFileService } from './TauriFileService';
 import { TauriImportService } from './TauriImportService';
 import { TauriSqlExecutor } from './TauriSqlExecutor';
 import { localCapabilities } from './capabilities';
@@ -33,6 +37,7 @@ export const createLocalServices = async (): Promise<AppServices> => {
     const appInfo = { name: await getName(), version: await getVersion() };
     logger.info('application started', { version: appInfo.version, schemaVersion: migration.toVersion });
 
+    const appSettings = new TauriAppSettingsService();
     const useCases = createUseCases({
       uow,
       diagnostics,
@@ -42,6 +47,10 @@ export const createLocalServices = async (): Promise<AppServices> => {
       appInfo,
       exportService: new TauriExportService(),
       importService: new TauriImportService(),
+      appSettings,
+      fileService: new TauriFileService(appSettings),
+      dialogService: new TauriDialogService(),
+      externalApps: new TauriExternalApplicationService(appSettings),
     });
     await useCases.system.recordAppLaunch();
 

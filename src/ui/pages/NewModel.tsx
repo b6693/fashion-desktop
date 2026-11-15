@@ -8,6 +8,7 @@ import { emptyModelForm, ModelDetailsFields, type ModelFormValues } from '../fea
 import { emptyWizardSizes, WizardSizesStep, type WizardSizes } from '../features/models/WizardSizesStep';
 import { toSourceInput, WizardSourceStep, type WizardSource } from '../features/models/WizardSourceStep';
 import { WizardSummary } from '../features/models/WizardSummary';
+import { prepareNewModel } from '../features/files/prepareNewModel';
 import { he } from '../i18n/he';
 import { errorMessage } from '../lib/errorMessages';
 import { fieldErrorMessages, type FieldErrorMessages } from '../lib/fieldErrors';
@@ -130,7 +131,8 @@ export const NewModelPage = () => {
     );
     if (result === null) return;
     if (result.ok) {
-      toast(he.models.created);
+      const notes = await prepareNewModel(useCases, result.value.id);
+      toast([he.models.created, ...notes].join(' '));
       navigate(routes.modelCard(result.value.id));
       return;
     }

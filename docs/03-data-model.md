@@ -172,7 +172,7 @@ application_settings, backup_history (עצמאיות)
 | id | TEXT | כן | PK |
 | model_id | TEXT | כן | FK → models |
 | file_reference_id | TEXT | כן | FK → file_references |
-| role | TEXT | כן | `illustrator_main` / `cover` / `pdf` / `inspiration` / `attachment` / `import_source` |
+| role | TEXT | כן | `illustrator_main` / `cover` / `pdf` / `inspiration` / `attachment` / `import_source`. שלב 7: נקבע לפי סוג הקובץ – `illustrator_main` לקובץ AI הראשון, `attachment` לשאר; `cover` בבחירת "תמונת שער" |
 | notes | TEXT | לא | הערות לקבצים [SYS §12] |
 
 - **FK:** `model_id → models ON DELETE CASCADE`; `file_reference_id → file_references RESTRICT`.
