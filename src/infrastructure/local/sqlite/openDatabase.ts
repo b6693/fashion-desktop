@@ -17,6 +17,7 @@ import { SqliteSeasonRepository } from './repositories/SqliteSeasonRepository';
 import { SqliteVersionRepository } from './repositories/SqliteVersionRepository';
 import { SqliteMasterModelRepository } from './repositories/SqliteMasterModelRepository';
 import { SqliteFileReferenceRepository } from './repositories/SqliteFileReferenceRepository';
+import { SqlitePaymentRepository } from './repositories/SqlitePaymentRepository';
 import { SqliteWorkingTableRepository } from './repositories/SqliteWorkingTableRepository';
 import { SqliteModelSizeRepository, SqliteSizeRepository, SqliteSizeSetRepository } from './repositories/SqliteSizeRepository';
 import { configureConnection } from './connection';
@@ -44,6 +45,7 @@ export const createRepositories = (executor: SqlExecutor): Repositories => ({
   versions: new SqliteVersionRepository(executor),
   masterModels: new SqliteMasterModelRepository(executor),
   files: new SqliteFileReferenceRepository(executor),
+  payments: new SqlitePaymentRepository(executor),
 });
 
 export interface OpenedDatabase {

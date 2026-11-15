@@ -7,6 +7,7 @@ import { useToast } from '../components/Toast';
 import { modelStatusLabel } from '../features/labels';
 import { CorrectionsTab } from '../features/corrections/CorrectionsTab';
 import { FilesTab } from '../features/files/FilesTab';
+import { PaymentsTab } from '../features/payments/PaymentsTab';
 import { ModelCover } from '../features/files/ModelCover';
 import { SaveAsMasterDialog } from '../features/masterModels/SaveAsMasterDialog';
 import { ModelGeneralTab } from '../features/models/ModelGeneralTab';
@@ -25,7 +26,7 @@ import { useUseCases } from '../ServicesProvider';
 
 const t = he.models;
 
-// docs/02-ui-spec.md §8 – all twelve tabs are listed; stage 7 adds files.
+// docs/02-ui-spec.md §8 – all twelve tabs are listed; stage 8א adds payments.
 const TABS = [
   'general',
   'files',
@@ -41,7 +42,7 @@ const TABS = [
   'timeEntries',
 ] as const;
 type Tab = (typeof TABS)[number];
-const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'files', 'sizes', 'parameters', 'baseSize', 'gradingRules', 'workingTable', 'versions', 'corrections']);
+const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'files', 'sizes', 'parameters', 'baseSize', 'gradingRules', 'workingTable', 'versions', 'corrections', 'payments']);
 
 /** Model card (docs/02-ui-spec.md §8): header, actions (archive / delete – D-23) and the tabs built so far. */
 export const ModelCardPage = () => {
@@ -135,6 +136,7 @@ export const ModelCardPage = () => {
         {tab === 'workingTable' && <WorkingTableTab modelId={model.id} />}
         {tab === 'versions' && <VersionsTab modelId={model.id} />}
         {tab === 'corrections' && <CorrectionsTab modelId={model.id} />}
+        {tab === 'payments' && <PaymentsTab model={model} />}
       </div>
 
       {savingAsMaster && (

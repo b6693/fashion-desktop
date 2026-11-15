@@ -21,6 +21,7 @@ import type { IdGenerator } from '../../ports/services/IdGenerator';
 import type { Logger } from '../../ports/services/Logger';
 import type { FileUseCases, ModelFilesView, NewModelFilesOutcome } from '../UseCases';
 import { createRunner, notFound, ruleViolation } from '../common/useCaseRunner';
+import { dropIfUnused, importChosenFile, pickWorkspaceFolder } from './workspaceFiles';
 
 // Model folders and model files (D-09, D-18, D-38; BR-16א; docs/02-ui-spec.md §8.2). The program never creates
 // folders: files inside the workspace are linked in place, the model folder is a link to an existing folder.
@@ -112,30 +113,19 @@ export const makeFileUseCases = (deps: FileDeps): FileUseCases => {
       return reference;
     });
 
-  /** A folder chosen in the dialog, as a workspace key; null when cancelled. */
-  const pickWorkspaceFolder = async (service: FileService): Promise<string | null> => {
-    const handle = await dialogs().pickFolder('folder');
-    if (handle === null) return null;
-    const key = await service.keyOf(handle);
-    if (key === null || !isValidStorageKey(key)) throw ruleViolation('outside_workspace');
-    return key;
-  };
+  const pickFolder = (service: FileService) => pickWorkspaceFolder(service, dialogs());
 
   /**
    * D-09: a chosen file inside the workspace stays where it is; a file outside is copied into the model
    * folder – when the model has none, the user picks one and it becomes the model folder. Null = cancelled.
    */
-  const bringIn = async (service: FileService, modelId: string, handle: string): Promise<WorkspaceFile | null> => {
-    const inside = await service.keyOf(handle);
-    if (inside !== null) return service.importFile(handle, parentKey(inside) || inside);
-    let folder = await uow.run((r) => r.files.getModelFolder(modelId));
-    if (folder === null || !(await exists(folder.storageKey))) {
-      const key = await pickWorkspaceFolder(service);
-      if (key === null) return null;
-      folder = await linkFolder(modelId, key);
-    }
-    return service.importFile(handle, folder.storageKey);
-  };
+  const bringIn = (service: FileService, modelId: string, handle: string): Promise<WorkspaceFile | null> =>
+    importChosenFile(service, handle, async () => {
+      const folder = await uow.run((r) => r.files.getModelFolder(modelId));
+      if (folder !== null && (await exists(folder.storageKey))) return folder.storageKey;
+      const key = await pickFolder(service);
+      return key === null ? null : (await linkFolder(modelId, key)).storageKey;
+    });
 
   /** BR-16א: one cover per model – the previous cover becomes an ordinary file. */
   const makeCover = async (repos: Repositories, modelFileId: string): Promise<ModelFileView> => {
@@ -165,11 +155,6 @@ export const makeFileUseCases = (deps: FileDeps): FileUseCases => {
     const modelFile: ModelFile = { id: ids.newId(), modelId: modelId as Uuid, fileReferenceId: reference.id, role: resolved, notes: null, createdAt: now, updatedAt: now };
     await repos.files.insertModelFile(modelFile);
     return { ...modelFile, reference };
-  };
-
-  /** Drops a reference that nothing points to any more; the file on disk stays. */
-  const dropIfUnused = async (repos: Repositories, referenceId: string) => {
-    if ((await repos.files.countUsage(referenceId)) === 0) await repos.files.deleteReference(referenceId);
   };
 
   const exists = async (key: string) => (fileService && isValidStorageKey(key) ? fileService.exists(key).catch(() => false) : false);
@@ -219,7 +204,7 @@ export const makeFileUseCases = (deps: FileDeps): FileUseCases => {
       run('files.linkModelFolder', async () => {
         const service = await requireWorkspace();
         await uow.run((r) => requireModel(r, modelId));
-        const key = await pickWorkspaceFolder(service);
+        const key = await pickFolder(service);
         return key === null ? null : linkFolder(modelId, key);
       }),
 

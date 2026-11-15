@@ -177,11 +177,13 @@ src/ui/features/<x>/, src/ui/pages/
 
 ## שלב 8 – תשלומים, דיווחי זמן, תיקי מוצר
 
-**מטרה:** חיובים, טיימר ודיווחי זמן, תיקי מוצר, Dashboard מלא.
+**מטרה:** חיובים, טיימר ודיווחי זמן, תיקי מוצר, Dashboard מלא. מחולק לשלושה חלקים (הוכרע 2026-11-15), כל אחד נבדק ונשמר בנפרד:
 
-**קבצים צפויים:** `0009_payments_time_product_files.sql`; domain, ports (`PaymentRepository`, `TimeEntryRepository`, `ProductFileRepository`), use cases, מימושי SQLite; מסך תשלומים; לשוניות תשלומים, דיווחי זמן, תיק מוצר; חיווי טיימר; השלמת Dashboard.
+- **8א – תשלומים:** `0009_payments.sql`; `src/domain/payments/Payment.ts` (שלבים, סטטוסים, מטבע ש"ח / דולר, סכום באגורות / סנטים, "באיחור" מחושב – D-22); `PaymentRepository` + מימוש; use cases `payments.{list,get,create,update,markPaid,cancel,delete,attachDocument,openDocument,removeDocument}`; `ExternalApplicationService.openUrl` (פקודת `open_url`, http/https בלבד); `Clock.today()` – התאריך המקומי; מסך תשלומים, לשונית תשלומים, ספירות וסכומים ב-Dashboard.
+- **8ב – דיווחי זמן:** `0010_time_entries.sql`; טיימר יחיד (D-21), עריכה ידנית, סוגי עבודה (D-25); לשונית דיווחי זמן, כפתור טיימר בכותרת הדגם, טיימר פעיל וממתינים ב-Dashboard.
+- **8ג – תיקי מוצר:** `0011_product_files.sql`; תיק מוצר, דגמים בתיק (D-06), תיקייה וקובצי PDF מקושרים (D-09); מסך תיקי מוצר, כרטיס תיק, לשונית תיק מוצר.
 
-**תלויות:** שלב 1 (ניתן להקדים). החלטות: D-06, D-21, D-22.
+**תלויות:** שלבים 1, 7. החלטות (הוכרעו): D-06, D-12, D-21, D-22, D-25. חבילות: אין.
 
 **בדיקות:** FK מורכבים לחיוב; שולם מחייב תאריך; טיימר פעיל יחיד (לפי D-21) ושרידות לאחר הפעלה מחדש; חישוב משך עם `Clock` מדומה; קישור דגם לתיק; AT-19.
 

@@ -220,7 +220,7 @@ describe('settings → value lists (D-25)', () => {
 
 describe('dashboard (stage 1)', () => {
   it('shows active clients and open models', async () => {
-    renderApp('/', mockUseCases({ dashboard: { getSummary: vi.fn(async () => ok({ activeClientCount: 2, openModelCount: 5 })) } }));
+    renderApp('/', mockUseCases({ dashboard: { getSummary: vi.fn(async () => ok({ activeClientCount: 2, openModelCount: 5, outstandingPayments: [], overduePayments: [] })) } }));
 
     expect(await screen.findByText(he.dashboard.activeClients)).toBeInTheDocument();
     expect(screen.getByText('5')).toBeInTheDocument();

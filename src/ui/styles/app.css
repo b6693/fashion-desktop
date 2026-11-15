@@ -1051,3 +1051,40 @@ img.gallery-cover {
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
 }
+
+/* Stage 8א – payments (docs/02-ui-spec.md §10). Overdue is marked in text too, never by colour alone. */
+
+.row--overdue td {
+  background: var(--color-fail-bg);
+}
+
+.money-line {
+  display: block;
+  font-size: 0.8em;
+}
+
+.stat-card--alert {
+  border-color: var(--color-fail-text);
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.form-row > .field {
+  flex: 1 1 12rem;
+}
+
+.payments-table .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}

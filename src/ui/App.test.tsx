@@ -7,7 +7,7 @@ import { ok } from '../shared/Result';
 import { mockUseCases, renderApp } from './testing/renderApp';
 
 const withDashboard = () =>
-  mockUseCases({ dashboard: { getSummary: async () => ok({ activeClientCount: 0, openModelCount: 0 }) } });
+  mockUseCases({ dashboard: { getSummary: async () => ok({ activeClientCount: 0, openModelCount: 0, outstandingPayments: [], overduePayments: [] }) } });
 
 describe('application shell', () => {
   it('declares RTL Hebrew on the document root', () => {
@@ -36,9 +36,9 @@ describe('application shell', () => {
   it('shows a placeholder for business screens that are not built yet', async () => {
     renderApp('/', withDashboard());
 
-    await userEvent.click(screen.getByRole('link', { name: he.nav.payments }));
+    await userEvent.click(screen.getByRole('link', { name: he.nav.backup }));
 
-    expect(screen.getByRole('heading', { level: 1, name: he.nav.payments })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: he.nav.backup })).toBeInTheDocument();
     expect(screen.getByText(he.comingSoon.message)).toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ import workingTable from './0005_working_table.sql?raw';
 import versionsCorrections from './0006_versions_corrections.sql?raw';
 import masterModels from './0007_master_models.sql?raw';
 import fileReferences from './0008_file_references.sql?raw';
+import payments from './0009_payments.sql?raw';
 
 export interface Migration {
   readonly version: number;
@@ -23,6 +24,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 6, name: '0006_versions_corrections', sql: versionsCorrections },
   { version: 7, name: '0007_master_models', sql: masterModels },
   { version: 8, name: '0008_file_references', sql: fileReferences },
+  { version: 9, name: '0009_payments', sql: payments },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

@@ -89,7 +89,7 @@ describe('stage 1 on SQLite', () => {
         sourceMasterVersion: null,
         sourceModelName: null,
       });
-      expect(value(await reopened.dashboard.getSummary())).toEqual({ activeClientCount: 2, openModelCount: 1 });
+      expect(value(await reopened.dashboard.getSummary())).toEqual({ activeClientCount: 2, openModelCount: 1, outstandingPayments: [], overduePayments: [] });
     });
 
     it('rejects duplicates: client name ignoring case, season per client, model number per season (D-28)', async () => {

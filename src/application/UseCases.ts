@@ -14,6 +14,8 @@ import type { BaseTable } from '../domain/import/baseTable';
 import type { FileReference } from '../domain/files/FileReference';
 import type { ModelFileView } from '../ports/repositories/FileReferenceRepository';
 import type { DeviceSettings } from '../ports/services/AppSettingsService';
+import type { CurrencyTotal, PaymentInput } from '../domain/payments/Payment';
+import type { PaymentListFilter, PaymentSummary } from '../ports/repositories/PaymentRepository';
 import type { ImportChoices } from '../domain/import/deriveGrading';
 import type { ModelParameter, ParameterInput } from '../domain/parameters/ModelParameter';
 import type { DictionaryEntry, DictionaryEntryInput } from '../domain/parameters/ParameterDictionary';
@@ -337,6 +339,9 @@ export interface VersionUseCases {
 export interface DashboardSummary {
   readonly activeClientCount: number;
   readonly openModelCount: number;
+  /** Stage 8א (D-22): charges not paid and not cancelled, and those overdue – per currency. */
+  readonly outstandingPayments: readonly CurrencyTotal[];
+  readonly overduePayments: readonly CurrencyTotal[];
 }
 
 export interface DashboardUseCases {
@@ -440,6 +445,46 @@ export interface SettingsUseCases {
   chooseWorkspace(): Promise<Result<DeviceSettings | null>>;
 }
 
+/** A charge with its overdue state for today (D-22 – calculated, not stored). */
+export interface PaymentItem extends PaymentSummary {
+  readonly overdue: boolean;
+}
+
+export type PaymentView = 'all' | 'outstanding' | 'overdue' | 'paid';
+
+export interface PaymentListQuery extends PaymentListFilter {
+  /** Quick views (docs/02-ui-spec.md §10); the totals always cover the client / season / model filter. */
+  readonly view?: PaymentView;
+}
+
+export interface PaymentList {
+  readonly payments: readonly PaymentItem[];
+  readonly totals: {
+    readonly outstanding: readonly CurrencyTotal[];
+    readonly overdue: readonly CurrencyTotal[];
+    readonly paid: readonly CurrencyTotal[];
+  };
+}
+
+/** Charges (BR-21, D-12, D-22). Methods returning null: the user cancelled the dialog. */
+export interface PaymentUseCases {
+  list(query?: PaymentListQuery): Promise<Result<PaymentList>>;
+  get(id: string): Promise<Result<PaymentItem>>;
+  create(input: PaymentInput): Promise<Result<PaymentItem>>;
+  update(id: string, input: PaymentInput): Promise<Result<PaymentItem>>;
+  /** Paid date = today unless already set. */
+  markPaid(id: string): Promise<Result<PaymentItem>>;
+  cancel(id: string): Promise<Result<PaymentItem>>;
+  /** Only after explicit confirmation in the UI; cancelling is the usual way. */
+  delete(id: string): Promise<Result<null>>;
+  /** A document file from the workspace (D-09, D-12); a file from outside is copied into a chosen folder. */
+  attachDocument(id: string): Promise<Result<PaymentItem | null>>;
+  /** Removes the link only; the file stays on disk. */
+  removeDocument(id: string): Promise<Result<PaymentItem>>;
+  /** The document file, else the link. */
+  openDocument(id: string): Promise<Result<null>>;
+}
+
 export interface UseCases {
   readonly system: SystemUseCases;
   readonly clients: ClientUseCases;
@@ -459,5 +504,6 @@ export interface UseCases {
   readonly baseTableImport: BaseTableImportUseCases;
   readonly files: FileUseCases;
   readonly settings: SettingsUseCases;
+  readonly payments: PaymentUseCases;
   readonly dashboard: DashboardUseCases;
 }

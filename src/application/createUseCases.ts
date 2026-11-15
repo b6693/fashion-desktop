@@ -13,6 +13,7 @@ import type { UseCases } from './UseCases';
 import { makeClientUseCases } from './clients/clientUseCases';
 import { makeDashboardUseCases } from './dashboard/dashboardUseCases';
 import { makeFileUseCases } from './files/fileUseCases';
+import { makePaymentUseCases } from './payments/paymentUseCases';
 import { makeBaseTableImportUseCases } from './import/baseTableImportUseCases';
 import { makeSettingsUseCases } from './settings/settingsUseCases';
 import { makeLookupUseCases } from './lookups/lookupUseCases';
@@ -72,5 +73,6 @@ export const createUseCases = (deps: UseCaseDeps): UseCases => ({
   baseTableImport: makeBaseTableImportUseCases(deps),
   files: makeFileUseCases(deps),
   settings: makeSettingsUseCases(deps),
+  payments: makePaymentUseCases(deps),
   dashboard: makeDashboardUseCases(deps),
 });

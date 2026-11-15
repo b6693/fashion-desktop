@@ -3,6 +3,7 @@ import type { ClientRepository } from './repositories/ClientRepository';
 import type { ModelCategoryRepository, ModelTypeRepository } from './repositories/LookupRepository';
 import type { GradingRuleRepository } from './repositories/GradingRuleRepository';
 import type { FileReferenceRepository } from './repositories/FileReferenceRepository';
+import type { PaymentRepository } from './repositories/PaymentRepository';
 import type { MasterModelRepository } from './repositories/MasterModelRepository';
 import type { ModelRepository } from './repositories/ModelRepository';
 import type { ParameterDictionaryRepository, ParameterRepository } from './repositories/ParameterRepository';
@@ -29,6 +30,7 @@ export interface Repositories {
   readonly versions: VersionRepository;
   readonly masterModels: MasterModelRepository;
   readonly files: FileReferenceRepository;
+  readonly payments: PaymentRepository;
 }
 
 export interface UnitOfWork {

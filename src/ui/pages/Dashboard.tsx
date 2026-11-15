@@ -5,10 +5,27 @@ import { he } from '../i18n/he';
 import { useAsyncResult } from '../lib/useAsyncResult';
 import { routes } from '../routes';
 import { useUseCases } from '../ServicesProvider';
+import type { CurrencyTotal } from '../../domain/payments/Payment';
+import { formatMoney } from '../features/labels';
 
 const t = he.dashboard;
 
-/** Stage 1 dashboard (docs/02-ui-spec.md §1): client and open-model counts only. */
+/** Count and amount per currency, e.g. "2 · 1,250.50 ₪ · 30.00 $" (D-22). */
+const Money = ({ totals }: { totals: readonly CurrencyTotal[] }) => {
+  const count = totals.reduce((sum, x) => sum + x.count, 0);
+  return (
+    <span className="stat-value">
+      <bdi dir="ltr">{count}</bdi>
+      {totals.map((x) => (
+        <bdi key={x.currency} dir="ltr" className="money-line">
+          {formatMoney(x.amountMinor, x.currency)}
+        </bdi>
+      ))}
+    </span>
+  );
+};
+
+/** Dashboard (docs/02-ui-spec.md §1): clients, open models, and outstanding / overdue charges (D-22). */
 export const DashboardPage = () => {
   const useCases = useUseCases();
   const load = useCallback(() => useCases.dashboard.getSummary(), [useCases]);
@@ -41,6 +58,14 @@ export const DashboardPage = () => {
                 <bdi dir="ltr">{state.value.openModelCount}</bdi>
               </span>
               <span className="stat-label">{t.openModels}</span>
+            </Link>
+            <Link className="stat-card" to={routes.payments()}>
+              <Money totals={state.value.outstandingPayments} />
+              <span className="stat-label">{t.outstandingPayments}</span>
+            </Link>
+            <Link className={state.value.overduePayments.length > 0 ? 'stat-card stat-card--alert' : 'stat-card'} to={routes.payments()}>
+              <Money totals={state.value.overduePayments} />
+              <span className="stat-label">{t.overduePayments}</span>
             </Link>
           </div>
           {state.value.activeClientCount === 0 && <EmptyView message={t.noClients} />}

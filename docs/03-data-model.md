@@ -517,8 +517,8 @@ application_settings, backup_history (עצמאיות)
 | season_id | TEXT | לא | FK מורכב → seasons |
 | model_id | TEXT | לא | FK מורכב → models |
 | billing_stage | TEXT | כן | `model_sample` / `corrections_done` / `final_delivery` / `other` (D-22) |
-| amount_minor | INTEGER | כן | `CHECK (amount_minor >= 0)` |
-| currency | TEXT | כן | D-22 |
+| amount_minor | INTEGER | כן | אגורות / סנטים; `CHECK (amount_minor > 0)` |
+| currency | TEXT | כן | `ILS` / `USD` (D-22), ברירת מחדל `ILS` |
 | charge_date | TEXT | לא | |
 | due_date | TEXT | לא | |
 | paid_date | TEXT | לא | |
@@ -529,7 +529,7 @@ application_settings, backup_history (עצמאיות)
 | external_doc_id | TEXT | לא | הכנה ל-Paperless (D-12) |
 | notes | TEXT | לא | |
 
-- **CHECK:** `status <> 'paid' OR paid_date IS NOT NULL`.
+- **CHECK:** `status <> 'paid' OR paid_date IS NOT NULL`; `due_date IS NULL OR charge_date IS NULL OR due_date >= charge_date`. "באיחור" מחושב בתצוגה (D-22) – אינו נשמר.
 - **FK:** `client_id → clients RESTRICT`; `(season_id, client_id) → seasons(id, client_id) RESTRICT`; `(model_id, client_id) → models(id, client_id) RESTRICT` (FK מורכב אינו נאכף כשאחד הערכים NULL – מתאים לשדות האופציונליים); `accounting_doc_file_id → file_references ON DELETE SET NULL`.
 - **Indexes:** `client_id`, `season_id`, `model_id`, `status`, `due_date`.
 - **מחיקה:** מותרת באישור, או `cancelled` (המלצה: cancelled).

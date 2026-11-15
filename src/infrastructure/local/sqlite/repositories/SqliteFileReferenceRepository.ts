@@ -69,8 +69,9 @@ export class SqliteFileReferenceRepository implements FileReferenceRepository {
   async countUsage(id: string): Promise<number> {
     const [row] = await this.db.select(
       `SELECT (SELECT COUNT(*) FROM model_files WHERE file_reference_id = ?)
-            + (SELECT COUNT(*) FROM models WHERE folder_file_reference_id = ?) AS n`,
-      [id, id],
+            + (SELECT COUNT(*) FROM models WHERE folder_file_reference_id = ?)
+            + (SELECT COUNT(*) FROM payments WHERE accounting_doc_file_id = ?) AS n`,
+      [id, id, id],
     );
     return Number(row?.['n'] ?? 0);
   }

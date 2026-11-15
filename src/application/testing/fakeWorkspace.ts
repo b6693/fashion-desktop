@@ -84,6 +84,10 @@ export class FakeWorkspace implements FileService, DialogService, ExternalApplic
     this.opened.push(key);
   }
 
+  async openUrl(url: string) {
+    this.opened.push(url);
+  }
+
   async getDeviceSettings() {
     return this.settings;
   }

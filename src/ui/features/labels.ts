@@ -3,6 +3,7 @@ import { CORRECTION_TYPES, type CorrectionType } from '../../domain/corrections/
 import { VERSION_STATUSES, type VersionStatus } from '../../domain/versions/Version';
 import { MASTER_STATUSES, type MasterStatus } from '../../domain/masterModels/MasterModel';
 import { MODEL_STATUSES, type ModelStatus } from '../../domain/models/Model';
+import { BILLING_STAGES, CURRENCIES, PAYMENT_STATUSES, type BillingStage, type Currency, type PaymentStatus } from '../../domain/payments/Payment';
 import { SEASON_STATUSES, type SeasonStatus } from '../../domain/seasons/Season';
 import type { ModelSizeSource } from '../../domain/sizes/ModelSize';
 import { SIZE_TYPES, type SizeType } from '../../domain/sizes/Size';
@@ -14,6 +15,17 @@ export const seasonStatusLabel = (status: SeasonStatus): string => he.seasonStat
 export const modelStatusLabel = (status: ModelStatus): string => he.modelStatus[status];
 export const sizeTypeLabel = (type: SizeType): string => he.sizeType[type];
 export const versionStatusLabel = (status: VersionStatus): string => he.versionStatus[status];
+export const billingStageOptions: readonly SelectOption[] = BILLING_STAGES.map((s) => ({ value: s, label: he.billingStage[s] }));
+export const paymentStatusOptions: readonly SelectOption[] = PAYMENT_STATUSES.map((s) => ({ value: s, label: he.paymentStatus[s] }));
+export const currencyOptions: readonly SelectOption[] = CURRENCIES.map((c) => ({ value: c, label: he.currency[c] }));
+export const billingStageLabel = (stage: BillingStage): string => he.billingStage[stage];
+export const paymentStatusLabel = (status: PaymentStatus): string => he.paymentStatus[status];
+
+const NUMBER = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const SYMBOL: Readonly<Record<Currency, string>> = { ILS: '₪', USD: '$' };
+/** 125050, 'ILS' → "1,250.50 ₪" – agorot / cents to a display amount, without hidden direction marks (D-22). */
+export const formatMoney = (amountMinor: number, currency: Currency): string => `${NUMBER.format(amountMinor / 100)} ${SYMBOL[currency]}`;
+
 export const masterStatusLabel = (status: MasterStatus): string => he.masterStatus[status];
 export const correctionTypeLabel = (type: CorrectionType): string => he.correctionType[type];
 export const modelSizeSourceLabel = (source: ModelSizeSource | null): string => (source ? he.modelSizeSource[source] : he.app.none);

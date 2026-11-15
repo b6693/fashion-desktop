@@ -81,6 +81,8 @@ export const makeSeasonUseCases = ({ uow, clock, ids, logger }: SeasonDeps): Sea
         uow.run(async (repos) => {
           const season = await requireSeason(repos, id);
           if (season.modelCount > 0) throw hasDependents('season_has_models', season.modelCount);
+          const payments = await repos.payments.list({ seasonId: id });
+          if (payments.length > 0) throw hasDependents('season_has_payments', payments.length);
           await repos.seasons.delete(id);
           logger.info('season deleted', { seasonId: id });
           return null;

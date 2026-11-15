@@ -165,6 +165,12 @@ pub fn read_image(root: &str, key: &str) -> Result<Vec<u8>, WorkspaceError> {
     Ok(std::fs::read(path)?)
 }
 
+/// D-12: only web links are opened – no file:, no programs.
+pub fn is_web_url(url: &str) -> bool {
+    let lower = url.trim().to_ascii_lowercase();
+    (lower.starts_with("https://") || lower.starts_with("http://")) && !url.chars().any(char::is_whitespace) && url.len() <= 2000
+}
+
 /// The path to hand to the opener after checking it exists.
 pub fn existing_path(root: &str, key: &str) -> Result<PathBuf, WorkspaceError> {
     let path = resolve(&root_dir(root)?, key)?;
@@ -241,6 +247,15 @@ mod tests {
         assert!(matches!(read_image(&root, "src/a.ai"), Err(WorkspaceError::NotReadable(_))));
         assert!(matches!(read_image(&root, "src/missing.png"), Err(WorkspaceError::NotFound(_))));
         assert!(matches!(existing_path(&root, "nope"), Err(WorkspaceError::NotFound(_))));
+    }
+
+    #[test]
+    fn opens_web_links_only() {
+        assert!(is_web_url("https://example.com/invoice/12"));
+        assert!(is_web_url("HTTP://a.b"));
+        for url in ["file:///C:/x.exe", "C:\\x.exe", "javascript:alert(1)", "https://a b", "ftp://a"] {
+            assert!(!is_web_url(url), "{url}");
+        }
     }
 
     #[test]

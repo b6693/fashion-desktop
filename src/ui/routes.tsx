@@ -13,6 +13,7 @@ import { MasterModelCardPage } from './pages/MasterModelCard';
 import { MasterModelsPage } from './pages/MasterModels';
 import { ModelGalleryPage } from './pages/ModelGallery';
 import { ModelsPage } from './pages/Models';
+import { PaymentsPage } from './pages/Payments';
 import { NewModelPage } from './pages/NewModel';
 import { SeasonPage } from './pages/Season';
 import { SettingsPage } from './pages/Settings';
@@ -41,7 +42,7 @@ export const routes = {
   modelCard: (modelId: string) => `/models/${id(modelId)}`,
   masterModels: () => '/master-models',
   masterModelCard: (masterModelId: string) => `/master-models/${id(masterModelId)}`,
-  payments: () => '/payments',
+  payments: (query: { clientId?: string; seasonId?: string; modelId?: string } = {}) => withQuery('/payments', query),
   settings: () => '/settings',
   backup: () => '/backup',
   healthCheck: () => '/system/health',
@@ -84,9 +85,9 @@ export const appRoutes: RouteObject[] = [
       { path: '/models/:modelId', element: <ModelCardPage /> },
       { path: routes.settings(), element: <SettingsPage /> },
       { path: routes.masterModels(), element: <MasterModelsPage /> },
+      { path: routes.payments(), element: <PaymentsPage /> },
       { path: '/master-models/:masterModelId', element: <MasterModelCardPage /> },
       // Not built yet – later stages.
-      { path: routes.payments(), element: <ComingSoonPage title={he.nav.payments} /> },
       { path: routes.backup(), element: <ComingSoonPage title={he.nav.backup} /> },
       { path: routes.healthCheck(), element: <HealthCheckPage /> },
       { path: routes.about(), element: <AboutPage /> },

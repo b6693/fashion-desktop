@@ -97,6 +97,17 @@ fn workspace_open(app: AppHandle, root: String, key: String) -> Result<(), Works
         .map_err(|e| WorkspaceError::Io(std::io::Error::other(e.to_string())))
 }
 
+/// D-12: opens an invoice link in the default browser. Only http / https – never a local path or program.
+#[tauri::command(async)]
+fn open_url(app: AppHandle, url: String) -> Result<(), WorkspaceError> {
+    if !workspace::is_web_url(&url) {
+        return Err(WorkspaceError::InvalidKey(url));
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| WorkspaceError::Io(std::io::Error::other(e.to_string())))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -132,7 +143,8 @@ pub fn run() {
             workspace_import_file,
             workspace_copy_file,
             workspace_read_image,
-            workspace_open
+            workspace_open,
+            open_url
         ])
         .run(tauri::generate_context!())
         .expect("error while running the application");

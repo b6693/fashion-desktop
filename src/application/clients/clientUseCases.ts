@@ -87,6 +87,8 @@ export const makeClientUseCases = ({ uow, clock, ids, logger }: ClientDeps): Cli
           const client = await requireClient(repos, id);
           if (client.seasonCount > 0) throw hasDependents('client_has_seasons', client.seasonCount);
           if (client.modelCount > 0) throw hasDependents('client_has_models', client.modelCount);
+          const payments = await repos.payments.list({ clientId: id });
+          if (payments.length > 0) throw hasDependents('client_has_payments', payments.length);
           await repos.clients.delete(id);
           logger.info('client deleted', { clientId: id });
           return null;

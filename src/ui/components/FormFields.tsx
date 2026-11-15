@@ -93,6 +93,7 @@ export const SelectField = ({
   onChange,
   options,
   placeholder,
+  disabled = false,
   ...field
 }: FieldProps & {
   value: string;
@@ -100,6 +101,7 @@ export const SelectField = ({
   options: readonly SelectOption[];
   /** Empty first option. */
   placeholder?: string;
+  disabled?: boolean;
 }) => {
   const id = useId();
   return (
@@ -108,6 +110,7 @@ export const SelectField = ({
         id={id}
         value={value}
         required={field.required}
+        disabled={disabled}
         aria-invalid={field.error ? true : undefined}
         aria-describedby={describedBy(id, field.error)}
         onChange={(event) => onChange(event.target.value)}

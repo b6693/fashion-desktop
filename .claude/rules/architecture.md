@@ -68,7 +68,7 @@ src-tauri/               מארח Tauri: plugins ופקודות תשתית בל�
 | ממשק | אחריות | מימוש MVP |
 |---|---|---|
 | `FileService` | קיום קובץ, העתקה לתיקיית העבודה, יצירת תיקייה, תרגום `FileReference` למיקום פיזי | Tauri fs |
-| `ExternalApplicationService` | פתיחת קובץ באפליקציה המשויכת (Illustrator), פתיחת תיקייה | Tauri opener |
+| `ExternalApplicationService` | פתיחת קובץ באפליקציה המשויכת (Illustrator), פתיחת תיקייה, פתיחת קישור http/https בדפדפן (חשבונית – D-12) | Tauri opener (צד Rust) |
 | `BackupService` | יצירת גיבוי, אימות | Tauri + פקודת backup |
 | `RestoreService` | אימות ושחזור | Tauri + פקודת restore |
 | `ExportService` | שמירת קובץ ייצוא (D-11): חלון "שמירה בשם" וכתיבת הקובץ שנבחר | Tauri dialog + פקודת `export_write_file` |

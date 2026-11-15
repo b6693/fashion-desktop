@@ -1,7 +1,7 @@
 // In-memory test doubles for application tests – no SQLite, no Tauri (.claude/rules/testing.md).
 import type { Uuid } from '../../shared/ids';
 import type { JsonValue } from '../../shared/json';
-import type { IsoDateTime } from '../../shared/time';
+import type { IsoDate, IsoDateTime } from '../../shared/time';
 import type { Client } from '../../domain/clients/Client';
 import { sameName, type LookupItem } from '../../domain/lookups/LookupItem';
 import { isOpenStatus, type Model } from '../../domain/models/Model';
@@ -15,6 +15,8 @@ import type { MasterGradingRule, MasterModel, MasterParameter, MasterParameterRu
 import type { MasterModelListFilter, MasterModelRepository, MasterModelSummary } from '../../ports/repositories/MasterModelRepository';
 import type { FileReference, ModelFile } from '../../domain/files/FileReference';
 import type { FileReferenceRepository, ModelFileView } from '../../ports/repositories/FileReferenceRepository';
+import type { Payment } from '../../domain/payments/Payment';
+import type { PaymentListFilter, PaymentRepository, PaymentSummary } from '../../ports/repositories/PaymentRepository';
 import { sameSize, type Size, type SizeType } from '../../domain/sizes/Size';
 import type { SizeSet, SizeSetItem } from '../../domain/sizes/SizeSet';
 import type { ApplicationSetting, ApplicationSettingsRepository } from '../../ports/repositories/ApplicationSettingsRepository';
@@ -71,6 +73,7 @@ export interface Tables {
   modelFiles: Map<string, ModelFile>;
   /** models.folder_file_reference_id */
   modelFolders: Map<string, string>;
+  payments: Map<string, Payment>;
 }
 
 export const emptyTables = (): Tables => ({
@@ -98,6 +101,7 @@ export const emptyTables = (): Tables => ({
   fileReferences: new Map(),
   modelFiles: new Map(),
   modelFolders: new Map(),
+  payments: new Map(),
 });
 
 /** ON DELETE CASCADE of working table cells. */
@@ -656,7 +660,11 @@ class FileReferenceRepo implements FileReferenceRepository {
     this.t.fileReferences.delete(id);
   }
   async countUsage(id: string) {
-    return [...this.t.modelFiles.values()].filter((f) => f.fileReferenceId === id).length + [...this.t.modelFolders.values()].filter((r) => r === id).length;
+    return (
+      [...this.t.modelFiles.values()].filter((f) => f.fileReferenceId === id).length +
+      [...this.t.modelFolders.values()].filter((r) => r === id).length +
+      [...this.t.payments.values()].filter((p) => p.accountingDocFileId === id).length
+    );
   }
   async listModelFiles(modelId: string) {
     return [...this.t.modelFiles.values()]
@@ -692,6 +700,45 @@ class FileReferenceRepo implements FileReferenceRepository {
   }
 }
 
+class PaymentRepo implements PaymentRepository {
+  constructor(private readonly t: Tables) {}
+  private summary(payment: Payment): PaymentSummary {
+    const model = payment.modelId ? this.t.models.get(payment.modelId) : undefined;
+    const doc = payment.accountingDocFileId ? this.t.fileReferences.get(payment.accountingDocFileId) : undefined;
+    return {
+      ...payment,
+      clientName: this.t.clients.get(payment.clientId)?.name ?? '',
+      seasonName: payment.seasonId ? (this.t.seasons.get(payment.seasonId)?.name ?? null) : null,
+      modelName: model?.name ?? null,
+      modelNumber: model?.modelNumber ?? null,
+      accountingDocFile: doc ? { storageKey: doc.storageKey, displayName: doc.displayName } : null,
+    };
+  }
+  async list(filter: PaymentListFilter) {
+    const key = (p: Payment) => p.chargeDate ?? p.createdAt.slice(0, 10);
+    return [...this.t.payments.values()]
+      .filter((p) => (filter.clientId ? p.clientId === filter.clientId : true))
+      .filter((p) => (filter.seasonId ? p.seasonId === filter.seasonId : true))
+      .filter((p) => (filter.modelId ? p.modelId === filter.modelId : true))
+      .map((p, index) => ({ p, index }))
+      .sort((a, b) => key(b.p).localeCompare(key(a.p)) || b.p.createdAt.localeCompare(a.p.createdAt) || b.index - a.index)
+      .map(({ p }) => this.summary(p));
+  }
+  async get(id: string) {
+    const payment = this.t.payments.get(id);
+    return payment ? this.summary(payment) : null;
+  }
+  async insert(payment: Payment) {
+    this.t.payments.set(payment.id, payment);
+  }
+  async update(payment: Payment) {
+    this.t.payments.set(payment.id, payment);
+  }
+  async delete(id: string) {
+    this.t.payments.delete(id);
+  }
+}
+
 export const createInMemoryRepositories = (t: Tables): Repositories => ({
   applicationSettings: new SettingsRepo(t),
   clients: new ClientRepo(t),
@@ -709,6 +756,7 @@ export const createInMemoryRepositories = (t: Tables): Repositories => ({
   versions: new VersionRepo(t),
   masterModels: new MasterModelRepo(t),
   files: new FileReferenceRepo(t),
+  payments: new PaymentRepo(t),
 });
 
 /** Transactional in-memory UnitOfWork: work runs on a copy that replaces the tables only on success. */
@@ -735,6 +783,11 @@ export class FakeClock implements Clock {
 
   now(): IsoDateTime {
     return this.current as IsoDateTime;
+  }
+
+  /** The date part of the fake time. */
+  today(): IsoDate {
+    return this.current.slice(0, 10) as IsoDate;
   }
 
   set(value: string): void {

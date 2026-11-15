@@ -4,4 +4,6 @@
 export interface ExternalApplicationService {
   openFile(storageKey: string): Promise<void>;
   openFolder(storageKey: string): Promise<void>;
+  /** D-12: an invoice link in the default browser – http / https only. */
+  openUrl(url: string): Promise<void>;
 }
