@@ -428,6 +428,8 @@ export interface FileUseCases {
   /** Removes the link only; the file on disk stays. */
   unlink(modelFileId: string): Promise<Result<null>>;
   setCover(modelFileId: string): Promise<Result<ModelFileView>>;
+  /** Picks an image, links it (copied in from outside like attach) and makes it the cover in one step. */
+  chooseCover(modelId: string): Promise<Result<ModelFileView | null>>;
   /** The cover as a data URL; null when there is none or it cannot be read. */
   coverImage(modelId: string): Promise<Result<string | null>>;
 }

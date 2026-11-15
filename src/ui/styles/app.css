@@ -1025,3 +1025,29 @@ img.gallery-cover {
   flex-wrap: wrap;
   gap: 0.25rem;
 }
+
+.cover-section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.cover-section h3 {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.cover-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 10rem;
+  block-size: 8rem;
+  font-size: 3rem;
+  color: var(--color-muted);
+  object-fit: contain;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}

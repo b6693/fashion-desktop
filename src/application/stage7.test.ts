@@ -186,6 +186,35 @@ describe('cover image', () => {
   });
 });
 
+describe('choose cover in one step', () => {
+  it('an image inside the workspace is linked in place and becomes the cover; an outside image is copied; the old cover stays a file', async () => {
+    const { useCases, workspace, model } = await seed();
+    workspace.entries.set(`${AI_FOLDER}/שרטוט.png`, bytes('png'));
+    workspace.outside.set('C:/Downloads/front.jpg', bytes('jpg'));
+    // The outside image asks for the model folder (none linked yet), like attach.
+    workspace.picks.push(`ws:${AI_FOLDER}/שרטוט.png`, 'C:/Downloads/front.jpg', `ws:${AI_FOLDER}`);
+
+    expect(value(await useCases.files.chooseCover(model.id))).toMatchObject({ role: 'cover', reference: { storageKey: `${AI_FOLDER}/שרטוט.png` } });
+    expect(value(await useCases.files.chooseCover(model.id))).toMatchObject({ role: 'cover', reference: { storageKey: `${AI_FOLDER}/front.jpg` } });
+    const roles = value(await useCases.files.list(model.id)).files.map((f) => [f.reference.displayName, f.role]);
+    expect(roles).toEqual([
+      ['שרטוט.png', 'attachment'],
+      ['front.jpg', 'cover'],
+    ]);
+  });
+
+  it('an image already linked is reused; a non-image is refused; cancel changes nothing', async () => {
+    const { useCases, workspace, model } = await seed();
+    workspace.entries.set(`${AI_FOLDER}/a.png`, bytes('png'));
+    workspace.picks.push(`ws:${AI_FOLDER}/a.png`, `ws:${AI_FOLDER}/a.png`, `ws:${AI_FOLDER}/נייסי.ai`);
+    const linked = value(await useCases.files.attach(model.id));
+    expect(value(await useCases.files.chooseCover(model.id))).toMatchObject({ id: linked?.id, role: 'cover' });
+    expect(failure(await useCases.files.chooseCover(model.id)).details).toEqual({ reason: 'cover_not_image' });
+    expect(value(await useCases.files.chooseCover(model.id))).toBeNull();
+    expect(value(await useCases.files.list(model.id)).files).toHaveLength(1);
+  });
+});
+
 describe('duplicate copies the Illustrator files next to the source (D-09, D-18)', () => {
   it('each AI file is copied in its own folder with a free name; other files are not copied; the source is unchanged', async () => {
     const { useCases, workspace, model, createModel } = await seed();

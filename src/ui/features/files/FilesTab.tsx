@@ -13,6 +13,7 @@ import { routes } from '../../routes';
 import { useCapabilities, useUseCases } from '../../ServicesProvider';
 import { fill } from '../labels';
 import { FilesTable } from './FilesTable';
+import { ModelCover } from './ModelCover';
 
 const t = he.files;
 
@@ -20,12 +21,18 @@ const t = he.files;
  * Model card → Files tab (docs/02-ui-spec.md §8.2; D-09, D-38): the model folder, Illustrator files and
  * other files. Opening is shown only where the runtime can open local files.
  */
-export const FilesTab = ({ modelId, onCoverChanged }: { modelId: string; onCoverChanged?: () => void }) => {
+export const FilesTab = ({ modelId, modelName, onCoverChanged }: { modelId: string; modelName: string; onCoverChanged?: () => void }) => {
   const useCases = useUseCases();
   const capabilities = useCapabilities();
   const toast = useToast();
   const action = useSubmit();
   const [unlinking, setUnlinking] = useState<ModelFileItem | null>(null);
+  // Bumped when the cover changes so the preview reloads.
+  const [coverVersion, setCoverVersion] = useState(0);
+  const coverChanged = () => {
+    setCoverVersion((v) => v + 1);
+    onCoverChanged?.();
+  };
   const load = useCallback(() => useCases.files.list(modelId), [useCases, modelId]);
   const { state, reload } = useAsyncResult(load);
 
@@ -51,7 +58,7 @@ export const FilesTab = ({ modelId, onCoverChanged }: { modelId: string; onCover
     onOpen: (f: ModelFileItem) => void act(() => useCases.files.open(f.id), null),
     onRelink: (f: ModelFileItem) => void act(() => useCases.files.relink(f.id), t.relinked),
     onUnlink: (f: ModelFileItem) => setUnlinking(f),
-    onSetCover: (f: ModelFileItem) => void act(() => useCases.files.setCover(f.id), t.coverSet, onCoverChanged),
+    onSetCover: (f: ModelFileItem) => void act(() => useCases.files.setCover(f.id), t.coverSet, coverChanged),
   };
 
   return (
@@ -61,6 +68,19 @@ export const FilesTab = ({ modelId, onCoverChanged }: { modelId: string; onCover
           {t.noWorkspace} <Link to={routes.settings()}>{t.toSettings}</Link>
         </p>
       )}
+
+      <section aria-labelledby="cover-title" className="cover-section">
+        <h3 id="cover-title">{t.coverTitle}</h3>
+        <ModelCover key={coverVersion} modelId={modelId} name={modelName} className="cover-preview" />
+        {canChange && (
+          <div>
+            <button type="button" className="button button--secondary" onClick={() => void act(() => useCases.files.chooseCover(modelId), t.coverSet, coverChanged)} disabled={action.submitting}>
+              {view.files.some((f) => f.role === 'cover') ? t.replaceCover : t.chooseCover}
+            </button>
+            <p className="field-hint">{t.coverHint}</p>
+          </div>
+        )}
+      </section>
 
       <section aria-labelledby="folder-title">
         <h3 id="folder-title">{t.folderTitle}</h3>
@@ -125,7 +145,7 @@ export const FilesTab = ({ modelId, onCoverChanged }: { modelId: string; onCover
             const wasCover = unlinking.role === 'cover';
             setUnlinking(null);
             toast(t.unlinked);
-            if (wasCover) onCoverChanged?.();
+            if (wasCover) coverChanged();
             await reload();
           }}
         />

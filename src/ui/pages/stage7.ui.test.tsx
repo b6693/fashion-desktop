@@ -152,6 +152,22 @@ describe('files tab (docs/02 §8.2, D-09, D-38)', () => {
 });
 
 describe('cover image (docs/02 §6, §8)', () => {
+  it('the files tab shows the cover and chooses one in one step; the button says replace when there is one', async () => {
+    const list = vi
+      .fn<() => Promise<ReturnType<typeof ok<ModelFilesView>>>>()
+      .mockResolvedValueOnce(ok(view([])))
+      .mockResolvedValue(ok(view([item(2, `${FOLDER}/front.png`, 'image', 'cover')])));
+    const chooseCover = vi.fn(async () => ok(item(2, `${FOLDER}/front.png`, 'image', 'cover')));
+    open({ list, chooseCover });
+
+    const section = await screen.findByRole('region', { name: t.coverTitle });
+    expect(within(section).getByRole('img', { name: he.gallery.noCover })).toBeInTheDocument();
+    await userEvent.click(within(section).getByRole('button', { name: t.chooseCover }));
+    expect(chooseCover).toHaveBeenCalledWith(model.id);
+    expect(await within(section).findByRole('button', { name: t.replaceCover })).toBeInTheDocument();
+    expect(await screen.findByText(t.coverSet)).toBeInTheDocument();
+  });
+
   it('the gallery and the model card show the cover; without one – the first letter', async () => {
     const coverImage = vi.fn(async (id: string) => ok(id === model.id ? 'data:image/png;base64,AA==' : null));
     const other = { ...model, id: uuid(4), name: 'גולף' } as ModelSummary;

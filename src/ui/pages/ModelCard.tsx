@@ -127,7 +127,7 @@ export const ModelCardPage = () => {
       </div>
       <div role="tabpanel" aria-label={t.tabs[tab]}>
         {tab === 'general' && <ModelGeneralTab model={model} onSaved={() => void reload()} />}
-        {tab === 'files' && <FilesTab modelId={model.id} onCoverChanged={() => setCoverVersion((v) => v + 1)} />}
+        {tab === 'files' && <FilesTab modelId={model.id} modelName={model.name} onCoverChanged={() => setCoverVersion((v) => v + 1)} />}
         {tab === 'sizes' && <ModelSizesTab model={model} onChanged={() => void reload()} />}
         {tab === 'parameters' && <ParametersTab modelId={model.id} />}
         {tab === 'baseSize' && <BaseValuesTab model={model} />}

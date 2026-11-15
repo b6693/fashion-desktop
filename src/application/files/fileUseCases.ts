@@ -38,6 +38,9 @@ export interface FileDeps {
   readonly appSettings?: AppSettingsService;
 }
 
+/** The images a cover can be (the Rust side reads the same list). */
+const COVER_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
+
 const unavailable = (what: string) => new AppErrorException(appError('CAPABILITY_UNAVAILABLE', `${what} is not available`));
 
 /** Base64 without Node APIs (btoa exists in browsers and in Node). */
@@ -134,20 +137,35 @@ export const makeFileUseCases = (deps: FileDeps): FileUseCases => {
     return service.importFile(handle, folder.storageKey);
   };
 
+  /** BR-16א: one cover per model – the previous cover becomes an ordinary file. */
+  const makeCover = async (repos: Repositories, modelFileId: string): Promise<ModelFileView> => {
+    const file = await requireModelFile(repos, modelFileId);
+    if (!isCoverImage(file.reference.displayName)) throw ruleViolation('cover_not_image');
+    const now = clock.now();
+    for (const other of await repos.files.listModelFiles(file.modelId)) {
+      if (other.role === 'cover' && other.id !== file.id) await repos.files.updateModelFile({ ...other, role: 'attachment', updatedAt: now });
+    }
+    const cover: ModelFile = { ...file, role: 'cover', updatedAt: now };
+    await repos.files.updateModelFile(cover);
+    logger.info('cover set', { modelId: file.modelId, modelFileId });
+    return { ...cover, reference: file.reference };
+  };
+
   /** Links a workspace file to a model: an existing reference with the same key is reused. */
-  const linkFile = (modelId: string, file: WorkspaceFile, role: ModelFileRole | 'auto') =>
-    uow.run(async (repos): Promise<ModelFileView> => {
-      const now = clock.now();
-      const reference = (await repos.files.findByKey(file.storageKey)) ?? newReference(file, now);
-      if ((await repos.files.getReference(reference.id)) === null) await repos.files.insertReference(reference);
-      const current = await repos.files.listModelFiles(modelId);
-      if (current.some((f) => f.fileReferenceId === reference.id)) throw ruleViolation('file_already_linked');
-      const resolved: ModelFileRole =
-        role !== 'auto' ? role : reference.fileType === 'illustrator' && !current.some((f) => f.role === 'illustrator_main') ? 'illustrator_main' : 'attachment';
-      const modelFile: ModelFile = { id: ids.newId(), modelId: modelId as Uuid, fileReferenceId: reference.id, role: resolved, notes: null, createdAt: now, updatedAt: now };
-      await repos.files.insertModelFile(modelFile);
-      return { ...modelFile, reference };
-    });
+  const linkFile = (modelId: string, file: WorkspaceFile, role: ModelFileRole | 'auto') => uow.run((repos) => linkFileIn(repos, modelId, file, role));
+
+  const linkFileIn = async (repos: Repositories, modelId: string, file: WorkspaceFile, role: ModelFileRole | 'auto'): Promise<ModelFileView> => {
+    const now = clock.now();
+    const reference = (await repos.files.findByKey(file.storageKey)) ?? newReference(file, now);
+    if ((await repos.files.getReference(reference.id)) === null) await repos.files.insertReference(reference);
+    const current = await repos.files.listModelFiles(modelId);
+    if (current.some((f) => f.fileReferenceId === reference.id)) throw ruleViolation('file_already_linked');
+    const resolved: ModelFileRole =
+      role !== 'auto' ? role : reference.fileType === 'illustrator' && !current.some((f) => f.role === 'illustrator_main') ? 'illustrator_main' : 'attachment';
+    const modelFile: ModelFile = { id: ids.newId(), modelId: modelId as Uuid, fileReferenceId: reference.id, role: resolved, notes: null, createdAt: now, updatedAt: now };
+    await repos.files.insertModelFile(modelFile);
+    return { ...modelFile, reference };
+  };
 
   /** Drops a reference that nothing points to any more; the file on disk stays. */
   const dropIfUnused = async (repos: Repositories, referenceId: string) => {
@@ -284,21 +302,24 @@ export const makeFileUseCases = (deps: FileDeps): FileUseCases => {
         }),
       ),
 
-    setCover: (modelFileId) =>
-      run('files.setCover', () =>
-        uow.run(async (repos) => {
-          const file = await requireModelFile(repos, modelFileId);
-          if (!isCoverImage(file.reference.displayName)) throw ruleViolation('cover_not_image');
-          const now = clock.now();
-          for (const other of await repos.files.listModelFiles(file.modelId)) {
-            if (other.role === 'cover' && other.id !== file.id) await repos.files.updateModelFile({ ...other, role: 'attachment', updatedAt: now });
-          }
-          const cover: ModelFile = { ...file, role: 'cover', updatedAt: now };
-          await repos.files.updateModelFile(cover);
-          logger.info('cover set', { modelId: file.modelId, modelFileId });
-          return { ...cover, reference: file.reference };
-        }),
-      ),
+    setCover: (modelFileId) => run('files.setCover', () => uow.run((repos) => makeCover(repos, modelFileId))),
+
+    chooseCover: (modelId) =>
+      run('files.chooseCover', async () => {
+        const service = await requireWorkspace();
+        await uow.run((r) => requireModel(r, modelId));
+        const handle = await dialogs().pickFile({ title: 'image', extensions: COVER_EXTENSIONS });
+        if (handle === null) return null;
+        const file = await bringIn(service, modelId, handle);
+        if (file === null) return null;
+        if (!isCoverImage(file.displayName)) throw ruleViolation('cover_not_image');
+        return uow.run(async (repos) => {
+          // An image already linked to the model is reused.
+          const linked = (await repos.files.listModelFiles(modelId)).find((f) => f.reference.storageKey === file.storageKey);
+          const target = linked ?? (await linkFileIn(repos, modelId, file, 'attachment'));
+          return makeCover(repos, target.id);
+        });
+      }),
 
     coverImage: (modelId) =>
       run('files.coverImage', async () => {
