@@ -39,6 +39,7 @@ export const mockUseCases = (overrides: UseCaseOverrides = {}): UseCases => ({
   settings: group('settings', overrides.settings),
   payments: group('payments', overrides.payments),
   timeEntries: group('timeEntries', overrides.timeEntries),
+  productFiles: group('productFiles', overrides.productFiles),
   dashboard: group('dashboard', overrides.dashboard),
 });
 

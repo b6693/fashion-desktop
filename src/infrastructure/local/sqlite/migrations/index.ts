@@ -8,6 +8,7 @@ import masterModels from './0007_master_models.sql?raw';
 import fileReferences from './0008_file_references.sql?raw';
 import payments from './0009_payments.sql?raw';
 import timeEntries from './0010_time_entries.sql?raw';
+import productFiles from './0011_product_files.sql?raw';
 
 export interface Migration {
   readonly version: number;
@@ -27,6 +28,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 8, name: '0008_file_references', sql: fileReferences },
   { version: 9, name: '0009_payments', sql: payments },
   { version: 10, name: '0010_time_entries', sql: timeEntries },
+  { version: 11, name: '0011_product_files', sql: productFiles },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

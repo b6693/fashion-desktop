@@ -19,6 +19,8 @@ import type { Payment } from '../../domain/payments/Payment';
 import type { PaymentListFilter, PaymentRepository, PaymentSummary } from '../../ports/repositories/PaymentRepository';
 import type { TimeEntry } from '../../domain/timeEntries/TimeEntry';
 import type { TimeEntryRepository } from '../../ports/repositories/TimeEntryRepository';
+import type { ProductFile, ProductFileFile, ProductFileModel } from '../../domain/productFiles/ProductFile';
+import type { ProductFileListFilter, ProductFileRepository, ProductFileSummary } from '../../ports/repositories/ProductFileRepository';
 import { sameSize, type Size, type SizeType } from '../../domain/sizes/Size';
 import type { SizeSet, SizeSetItem } from '../../domain/sizes/SizeSet';
 import type { ApplicationSetting, ApplicationSettingsRepository } from '../../ports/repositories/ApplicationSettingsRepository';
@@ -77,6 +79,9 @@ export interface Tables {
   modelFolders: Map<string, string>;
   payments: Map<string, Payment>;
   timeEntries: Map<string, TimeEntry>;
+  productFiles: Map<string, ProductFile>;
+  productFileModels: Map<string, ProductFileModel>;
+  productFileFiles: Map<string, ProductFileFile>;
 }
 
 export const emptyTables = (): Tables => ({
@@ -106,6 +111,9 @@ export const emptyTables = (): Tables => ({
   modelFolders: new Map(),
   payments: new Map(),
   timeEntries: new Map(),
+  productFiles: new Map(),
+  productFileModels: new Map(),
+  productFileFiles: new Map(),
 });
 
 /** ON DELETE CASCADE of working table cells. */
@@ -258,6 +266,7 @@ class ModelRepo implements ModelRepository {
     for (const s of [...this.t.modelSizes.values()]) if (s.modelId === id) this.t.modelSizes.delete(s.id);
     deleteCellsWhere(this.t, (c) => c.modelId === id);
     for (const f of [...this.t.modelFiles.values()]) if (f.modelId === id) this.t.modelFiles.delete(f.id);
+    for (const l of [...this.t.productFileModels.values()]) if (l.modelId === id) this.t.productFileModels.delete(l.id);
     this.t.modelFolders.delete(id);
     for (const p of [...this.t.parameters.values()]) {
       if (p.modelId !== id) continue;
@@ -667,7 +676,9 @@ class FileReferenceRepo implements FileReferenceRepository {
     return (
       [...this.t.modelFiles.values()].filter((f) => f.fileReferenceId === id).length +
       [...this.t.modelFolders.values()].filter((r) => r === id).length +
-      [...this.t.payments.values()].filter((p) => p.accountingDocFileId === id).length
+      [...this.t.payments.values()].filter((p) => p.accountingDocFileId === id).length +
+      [...this.t.productFiles.values()].filter((p) => p.folderFileReferenceId === id).length +
+      [...this.t.productFileFiles.values()].filter((f) => f.fileReferenceId === id).length
     );
   }
   async listModelFiles(modelId: string) {
@@ -780,6 +791,93 @@ class TimeEntryRepo implements TimeEntryRepository {
   }
 }
 
+class ProductFileRepo implements ProductFileRepository {
+  constructor(private readonly t: Tables) {}
+  private summary(p: ProductFile): ProductFileSummary {
+    return {
+      ...p,
+      clientName: this.t.clients.get(p.clientId)?.name ?? '',
+      seasonName: this.t.seasons.get(p.seasonId)?.name ?? '',
+      modelCount: [...this.t.productFileModels.values()].filter((l) => l.productFileId === p.id).length,
+      folder: p.folderFileReferenceId ? (this.t.fileReferences.get(p.folderFileReferenceId) ?? null) : null,
+    };
+  }
+  async list(filter: ProductFileListFilter) {
+    return [...this.t.productFiles.values()]
+      .filter((p) => (filter.clientId ? p.clientId === filter.clientId : true))
+      .filter((p) => (filter.seasonId ? p.seasonId === filter.seasonId : true))
+      .filter((p) => (filter.status ? p.status === filter.status : true))
+      .filter((p) => (filter.includeArchived ? true : p.status !== 'archived'))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((p) => this.summary(p));
+  }
+  async get(id: string) {
+    const p = this.t.productFiles.get(id);
+    return p ? this.summary(p) : null;
+  }
+  async findByName(seasonId: string, name: string) {
+    return [...this.t.productFiles.values()].find((p) => p.seasonId === seasonId && sameName(p.name, name)) ?? null;
+  }
+  async insert(p: ProductFile) {
+    this.t.productFiles.set(p.id, p);
+  }
+  async update(p: ProductFile) {
+    this.t.productFiles.set(p.id, p);
+  }
+  async delete(id: string) {
+    this.t.productFiles.delete(id);
+    for (const l of [...this.t.productFileModels.values()]) if (l.productFileId === id) this.t.productFileModels.delete(l.id);
+    for (const f of [...this.t.productFileFiles.values()]) if (f.productFileId === id) this.t.productFileFiles.delete(f.id);
+  }
+  async listModels(productFileId: string) {
+    return [...this.t.productFileModels.values()]
+      .filter((l) => l.productFileId === productFileId)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((l) => {
+        const model = this.t.models.get(l.modelId);
+        return { ...l, modelName: model?.name ?? '', modelNumber: model?.modelNumber ?? null, modelStatus: model?.status ?? 'draft' };
+      });
+  }
+  async findByModel(modelId: string) {
+    const link = [...this.t.productFileModels.values()].find((l) => l.modelId === modelId);
+    return link ? this.get(link.productFileId) : null;
+  }
+  async insertModel(link: ProductFileModel) {
+    // UNIQUE (model_id) – D-06
+    if ([...this.t.productFileModels.values()].some((l) => l.modelId === link.modelId)) throw new Error('UNIQUE constraint failed: product_file_models.model_id');
+    this.t.productFileModels.set(link.id, link);
+  }
+  async updateModel(link: ProductFileModel) {
+    this.t.productFileModels.set(link.id, link);
+  }
+  async deleteModel(linkId: string) {
+    this.t.productFileModels.delete(linkId);
+  }
+  async listFiles(productFileId: string) {
+    return [...this.t.productFileFiles.values()]
+      .filter((f) => f.productFileId === productFileId)
+      .map((f) => {
+        const reference = this.t.fileReferences.get(f.fileReferenceId);
+        if (!reference) throw new Error('FOREIGN KEY constraint failed');
+        return { ...f, reference };
+      });
+  }
+  async getFile(id: string) {
+    const f = this.t.productFileFiles.get(id);
+    const reference = f ? this.t.fileReferences.get(f.fileReferenceId) : undefined;
+    return f && reference ? { ...f, reference } : null;
+  }
+  async insertFile(file: ProductFileFile) {
+    if ([...this.t.productFileFiles.values()].some((f) => f.productFileId === file.productFileId && f.fileReferenceId === file.fileReferenceId)) {
+      throw new Error('UNIQUE constraint failed: product_file_files.product_file_id, product_file_files.file_reference_id');
+    }
+    this.t.productFileFiles.set(file.id, file);
+  }
+  async deleteFile(id: string) {
+    this.t.productFileFiles.delete(id);
+  }
+}
+
 export const createInMemoryRepositories = (t: Tables): Repositories => ({
   applicationSettings: new SettingsRepo(t),
   clients: new ClientRepo(t),
@@ -799,6 +897,7 @@ export const createInMemoryRepositories = (t: Tables): Repositories => ({
   files: new FileReferenceRepo(t),
   payments: new PaymentRepo(t),
   timeEntries: new TimeEntryRepo(t),
+  productFiles: new ProductFileRepo(t),
 });
 
 /** Transactional in-memory UnitOfWork: work runs on a copy that replaces the tables only on success. */

@@ -484,10 +484,12 @@ application_settings, backup_history (עצמאיות)
 | name | TEXT | כן | |
 | status | TEXT | כן | `draft` / `active` / `completed` / `archived` [BP §8] |
 | notes | TEXT | לא | |
+| folder_file_reference_id | TEXT | לא | FK → file_references (`file_type = folder`) – תיקייה קיימת מקושרת (D-06, D-09) |
+| created_at, updated_at | TEXT | כן | |
 
-- **FK:** `client_id → clients RESTRICT`; `(season_id, client_id) → seasons(id, client_id) RESTRICT`.
+- **FK:** `client_id → clients RESTRICT`; `(season_id, client_id) → seasons(id, client_id) RESTRICT`; `folder_file_reference_id → file_references ON DELETE SET NULL`.
 - **Indexes:** `client_id`, `season_id`, `status`.
-- **Unique:** `(season_id, name)` (המלצה).
+- **Unique:** `(season_id, name COLLATE NOCASE)`.
 - **מחיקה:** מותרת כשאין דגמים מקושרים; אחרת `archived`.
 
 ## 22. product_file_models
@@ -503,7 +505,20 @@ application_settings, backup_history (עצמאיות)
 
 - **FK:** `product_file_id → product_files ON DELETE CASCADE`; `model_id → models ON DELETE CASCADE`.
 - **Indexes:** `model_id`.
-- **Unique:** `(product_file_id, model_id)`. אם D-06 יוכרע "תיק אחד לדגם" – גם `UNIQUE(model_id)`.
+- **Unique:** `(product_file_id, model_id)`; `UNIQUE(model_id)` – תיק אחד לדגם (D-06).
+
+## 22א. product_file_files (שלב 8ג)
+
+**מטרה:** קבצים (PDF) מקושרים לתיק מוצר (D-06, D-09).
+
+| שדה | סוג | חובה | הערות |
+|---|---|---|---|
+| id | TEXT | כן | PK |
+| product_file_id | TEXT | כן | FK → product_files ON DELETE CASCADE |
+| file_reference_id | TEXT | כן | FK → file_references RESTRICT |
+| created_at, updated_at | TEXT | כן | |
+
+- **Unique:** `(product_file_id, file_reference_id)`. הסרת קישור – מחיקת השורה; הקובץ בדיסק נשאר.
 - **מחיקה / עדכון:** הסרת קישור – מחיקה קשה. לקוחת הדגם = לקוחת התיק (service).
 
 ## 23. payments

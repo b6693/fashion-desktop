@@ -18,6 +18,13 @@ import type { CurrencyTotal, PaymentInput } from '../domain/payments/Payment';
 import type { PaymentListFilter, PaymentSummary } from '../ports/repositories/PaymentRepository';
 import type { TimeEntry, TimeEntryInput } from '../domain/timeEntries/TimeEntry';
 import type { ActiveTimeEntry } from '../ports/repositories/TimeEntryRepository';
+import type { ProductFileInput } from '../domain/productFiles/ProductFile';
+import type {
+  ProductFileFileView,
+  ProductFileListFilter,
+  ProductFileModelView,
+  ProductFileSummary,
+} from '../ports/repositories/ProductFileRepository';
 import type { ImportChoices } from '../domain/import/deriveGrading';
 import type { ModelParameter, ParameterInput } from '../domain/parameters/ModelParameter';
 import type { DictionaryEntry, DictionaryEntryInput } from '../domain/parameters/ParameterDictionary';
@@ -523,6 +530,54 @@ export interface TimeEntryUseCases {
   delete(id: string): Promise<Result<null>>;
 }
 
+export interface ProductFileFileItem extends ProductFileFileView {
+  /** Not on disk any more (checked only when a workspace folder is set). */
+  readonly missing: boolean;
+}
+
+/** The product file card (docs/02-ui-spec.md §14). */
+export interface ProductFileDetail {
+  readonly productFile: ProductFileSummary;
+  /** In order. */
+  readonly models: readonly ProductFileModelView[];
+  readonly files: readonly ProductFileFileItem[];
+  readonly folderMissing: boolean;
+  readonly workspaceSet: boolean;
+}
+
+/** The model tab (docs/02-ui-spec.md §8.10). */
+export interface ModelProductFile {
+  /** D-06: one at most. */
+  readonly productFile: ProductFileSummary | null;
+  readonly models: readonly ProductFileModelView[];
+  /** When the model has none: the product files of its season. */
+  readonly candidates: readonly ProductFileSummary[];
+}
+
+/** Product files (BR-20, D-06, D-09). Methods returning null: the user cancelled the dialog. */
+export interface ProductFileUseCases {
+  list(filter?: ProductFileListFilter): Promise<Result<ProductFileSummary[]>>;
+  get(id: string): Promise<Result<ProductFileDetail>>;
+  create(input: ProductFileInput): Promise<Result<ProductFileSummary>>;
+  /** The client is fixed; the season changes only while the product file has no models. */
+  update(id: string, input: ProductFileInput): Promise<Result<ProductFileSummary>>;
+  /** Only without models; otherwise archive. Linked files stay on disk. */
+  delete(id: string): Promise<Result<null>>;
+  forModel(modelId: string): Promise<Result<ModelProductFile>>;
+  /** D-06: same season; a model in another product file fails with reason "model_in_other_product_file" (text = its name). */
+  addModel(productFileId: string, modelId: string): Promise<Result<ProductFileModelView[]>>;
+  removeModel(productFileId: string, modelId: string): Promise<Result<ProductFileModelView[]>>;
+  moveModel(productFileId: string, modelId: string, direction: 'up' | 'down'): Promise<Result<ProductFileModelView[]>>;
+  /** An existing folder inside the workspace (D-09). */
+  linkFolder(id: string): Promise<Result<ProductFileSummary | null>>;
+  openFolder(id: string): Promise<Result<null>>;
+  /** Linked in place from inside the workspace; from outside copied into the product file folder (picked when none). */
+  attachFile(id: string): Promise<Result<ProductFileFileView | null>>;
+  openFile(fileId: string): Promise<Result<null>>;
+  /** Removes the link only; the file stays on disk. */
+  unlinkFile(fileId: string): Promise<Result<null>>;
+}
+
 export interface UseCases {
   readonly system: SystemUseCases;
   readonly clients: ClientUseCases;
@@ -544,5 +599,6 @@ export interface UseCases {
   readonly settings: SettingsUseCases;
   readonly payments: PaymentUseCases;
   readonly timeEntries: TimeEntryUseCases;
+  readonly productFiles: ProductFileUseCases;
   readonly dashboard: DashboardUseCases;
 }

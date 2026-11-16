@@ -5,6 +5,7 @@ import type { GradingRuleRepository } from './repositories/GradingRuleRepository
 import type { FileReferenceRepository } from './repositories/FileReferenceRepository';
 import type { PaymentRepository } from './repositories/PaymentRepository';
 import type { TimeEntryRepository } from './repositories/TimeEntryRepository';
+import type { ProductFileRepository } from './repositories/ProductFileRepository';
 import type { MasterModelRepository } from './repositories/MasterModelRepository';
 import type { ModelRepository } from './repositories/ModelRepository';
 import type { ParameterDictionaryRepository, ParameterRepository } from './repositories/ParameterRepository';
@@ -33,6 +34,7 @@ export interface Repositories {
   readonly files: FileReferenceRepository;
   readonly payments: PaymentRepository;
   readonly timeEntries: TimeEntryRepository;
+  readonly productFiles: ProductFileRepository;
 }
 
 export interface UnitOfWork {

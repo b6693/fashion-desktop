@@ -14,7 +14,7 @@ export interface FileReferenceRepository {
   updateReference(reference: FileReference): Promise<void>;
   /** Only for a reference nothing points to; the file on disk stays. */
   deleteReference(id: string): Promise<void>;
-  /** Model files, model folders and payment documents pointing to the reference. */
+  /** Model files and folders, payment documents, product file folders and files pointing to the reference. */
   countUsage(id: string): Promise<number>;
 
   /** Files of the model, oldest first (insertion order within the same time). */

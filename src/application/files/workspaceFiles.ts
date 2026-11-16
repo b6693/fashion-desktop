@@ -58,3 +58,22 @@ export const referenceFor = async (repos: Repositories, ids: IdGenerator, file: 
 export const dropIfUnused = async (repos: Repositories, referenceId: string): Promise<void> => {
   if ((await repos.files.countUsage(referenceId)) === 0) await repos.files.deleteReference(referenceId);
 };
+
+/** The reference of an existing workspace folder (file type "folder") – reused when already known. */
+export const folderReferenceFor = async (repos: Repositories, ids: IdGenerator, key: string, now: IsoDateTime): Promise<FileReference> => {
+  const existing = await repos.files.findByKey(key);
+  if (existing !== null) return existing;
+  const reference: FileReference = {
+    id: ids.newId(),
+    storageProvider: 'local',
+    storageKey: key,
+    displayName: fileNameOf(key),
+    fileType: 'folder',
+    mimeType: null,
+    sizeBytes: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await repos.files.insertReference(reference);
+  return reference;
+};

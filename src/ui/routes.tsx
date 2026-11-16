@@ -14,6 +14,8 @@ import { MasterModelsPage } from './pages/MasterModels';
 import { ModelGalleryPage } from './pages/ModelGallery';
 import { ModelsPage } from './pages/Models';
 import { PaymentsPage } from './pages/Payments';
+import { ProductFileCardPage } from './pages/ProductFileCard';
+import { ProductFilesPage } from './pages/ProductFiles';
 import { NewModelPage } from './pages/NewModel';
 import { SeasonPage } from './pages/Season';
 import { SettingsPage } from './pages/Settings';
@@ -40,6 +42,8 @@ export const routes = {
   gallery: () => '/models/gallery',
   importBaseTable: (query: { kind?: 'model' | 'master' } = {}) => withQuery('/import', query),
   modelCard: (modelId: string) => `/models/${id(modelId)}`,
+  productFiles: (query: { clientId?: string; seasonId?: string } = {}) => withQuery('/product-files', query),
+  productFileCard: (productFileId: string) => `/product-files/${id(productFileId)}`,
   masterModels: () => '/master-models',
   masterModelCard: (masterModelId: string) => `/master-models/${id(masterModelId)}`,
   payments: (query: { clientId?: string; seasonId?: string; modelId?: string } = {}) => withQuery('/payments', query),
@@ -59,6 +63,7 @@ export const mainNav: readonly NavItem[] = [
   { path: routes.dashboard(), label: he.nav.dashboard },
   { path: routes.clients(), label: he.nav.clients },
   { path: routes.models(), label: he.nav.models },
+  { path: routes.productFiles(), label: he.nav.productFiles },
   { path: routes.masterModels(), label: he.nav.masterModels },
   { path: routes.payments(), label: he.nav.payments },
   { path: routes.settings(), label: he.nav.settings },
@@ -86,6 +91,8 @@ export const appRoutes: RouteObject[] = [
       { path: routes.settings(), element: <SettingsPage /> },
       { path: routes.masterModels(), element: <MasterModelsPage /> },
       { path: routes.payments(), element: <PaymentsPage /> },
+      { path: '/product-files', element: <ProductFilesPage /> },
+      { path: '/product-files/:productFileId', element: <ProductFileCardPage /> },
       { path: '/master-models/:masterModelId', element: <MasterModelCardPage /> },
       // Not built yet – later stages.
       { path: routes.backup(), element: <ComingSoonPage title={he.nav.backup} /> },

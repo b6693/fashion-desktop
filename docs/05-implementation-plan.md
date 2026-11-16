@@ -181,7 +181,7 @@ src/ui/features/<x>/, src/ui/pages/
 
 - **8א – תשלומים:** `0009_payments.sql`; `src/domain/payments/Payment.ts` (שלבים, סטטוסים, מטבע ש"ח / דולר, סכום באגורות / סנטים, "באיחור" מחושב – D-22); `PaymentRepository` + מימוש; use cases `payments.{list,get,create,update,markPaid,cancel,delete,attachDocument,openDocument,removeDocument}`; `ExternalApplicationService.openUrl` (פקודת `open_url`, http/https בלבד); `Clock.today()` – התאריך המקומי; מסך תשלומים, לשונית תשלומים, ספירות וסכומים ב-Dashboard.
 - **8ב – דיווחי זמן:** `0010_time_entries.sql`; `src/domain/timeEntries/TimeEntry.ts`; `TimeEntryRepository` + מימוש; use cases `timeEntries.{list,active,start,stop,create,update,delete}`; טיימר יחיד (D-21), עריכה ידנית, סוגי עבודה (D-25); לשונית דיווחי זמן, כפתור טיימר בכותרת הדגם, טיימר פעיל וממתינים ב-Dashboard.
-- **8ג – תיקי מוצר:** `0011_product_files.sql`; תיק מוצר, דגמים בתיק (D-06), תיקייה וקובצי PDF מקושרים (D-09); מסך תיקי מוצר, כרטיס תיק, לשונית תיק מוצר.
+- **8ג – תיקי מוצר:** `0011_product_files.sql` (product_files, product_file_models, product_file_files); `src/domain/productFiles/ProductFile.ts`; `ProductFileRepository` + מימוש; use cases `productFiles.{list,get,create,update,delete,forModel,addModel,removeModel,moveModel,linkFolder,openFolder,attachFile,openFile,unlinkFile}`; תיק מוצר, דגמים בתיק (D-06), תיקייה וקובצי PDF מקושרים (D-09); מסך תיקי מוצר (פריט בתפריט), כרטיס תיק, לשונית תיק מוצר.
 
 **תלויות:** שלבים 1, 7. החלטות (הוכרעו): D-06, D-12, D-21, D-22, D-25. חבילות: אין.
 
@@ -193,7 +193,7 @@ src/ui/features/<x>/, src/ui/pages/
 
 **מטרה:** גיבוי ושחזור מלאים, מתקין Windows, הרצת כל תרחישי הקבלה.
 
-**קבצים צפויים:** `0010_backup_history.sql`; `src/application/backup/` (use cases); `src/infrastructure/local/tauri/{TauriBackupService,TauriRestoreService}.ts`; פקודות Rust `create_backup`, `verify_backup`, `restore_backup`; מסך גיבוי ושחזור; גיבוי לפני migration; אשף הפעלה ראשונה – "שחזר מגיבוי"; הגדרות bundler; מסמך התקנה.
+**קבצים צפויים:** `0012_backup_history.sql` (המספור זז – שלב 8 הוסיף 0009–0011); `src/application/backup/` (use cases); `src/infrastructure/local/tauri/{TauriBackupService,TauriRestoreService}.ts`; פקודות Rust `create_backup`, `verify_backup`, `restore_backup`; מסך גיבוי ושחזור; גיבוי לפני migration; אשף הפעלה ראשונה – "שחזר מגיבוי"; הגדרות bundler; מסמך התקנה.
 
 **תלויות:** כל השלבים. החלטות: D-08 (חוסמת), D-13, D-10.
 

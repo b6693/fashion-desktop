@@ -18,6 +18,8 @@ const reasons: Readonly<Record<string, string>> = {
   model_has_time_entries: he.models.deleteBlocked,
   client_has_payments: he.clients.deleteBlocked,
   season_has_payments: he.seasons.deleteBlocked,
+  season_has_product_files: he.seasons.deleteBlocked,
+  product_file_has_models: he.productFiles.deleteBlocked,
 };
 
 /** Hebrew message for an AppError code; unknown codes fall back to the generic message. */

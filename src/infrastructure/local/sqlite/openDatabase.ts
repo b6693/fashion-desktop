@@ -19,6 +19,7 @@ import { SqliteMasterModelRepository } from './repositories/SqliteMasterModelRep
 import { SqliteFileReferenceRepository } from './repositories/SqliteFileReferenceRepository';
 import { SqlitePaymentRepository } from './repositories/SqlitePaymentRepository';
 import { SqliteTimeEntryRepository } from './repositories/SqliteTimeEntryRepository';
+import { SqliteProductFileRepository } from './repositories/SqliteProductFileRepository';
 import { SqliteWorkingTableRepository } from './repositories/SqliteWorkingTableRepository';
 import { SqliteModelSizeRepository, SqliteSizeRepository, SqliteSizeSetRepository } from './repositories/SqliteSizeRepository';
 import { configureConnection } from './connection';
@@ -48,6 +49,7 @@ export const createRepositories = (executor: SqlExecutor): Repositories => ({
   files: new SqliteFileReferenceRepository(executor),
   payments: new SqlitePaymentRepository(executor),
   timeEntries: new SqliteTimeEntryRepository(executor),
+  productFiles: new SqliteProductFileRepository(executor),
 });
 
 export interface OpenedDatabase {

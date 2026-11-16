@@ -181,14 +181,14 @@ describe('new model (docs/02 §7, AT-02)', () => {
 });
 
 describe('model card (docs/02 §8, D-23)', () => {
-  it('shows the general tab, other tabs disabled, and archives the model', async () => {
+  it('shows the general tab, every tab enabled (stage 8ג), and archives the model', async () => {
     const archive = vi.fn(async () => ok({ ...model, archivedAt: T }));
     const get = vi.fn().mockResolvedValueOnce(ok(model)).mockResolvedValue(ok({ ...model, archivedAt: T }));
     renderApp(`/models/${model.id}`, mockUseCases({ models: { get, archive } }));
 
     expect(await screen.findByRole('heading', { level: 1, name: /סרפן בנות/ })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: he.models.tabs.general })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: he.models.tabs.productFile })).toBeDisabled();
+    for (const tab of screen.getAllByRole('tab')) expect(tab).toBeEnabled();
 
     await userEvent.click(screen.getByRole('button', { name: he.models.archive }));
 

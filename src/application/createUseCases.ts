@@ -15,6 +15,7 @@ import { makeDashboardUseCases } from './dashboard/dashboardUseCases';
 import { makeFileUseCases } from './files/fileUseCases';
 import { makePaymentUseCases } from './payments/paymentUseCases';
 import { makeTimeEntryUseCases } from './timeEntries/timeEntryUseCases';
+import { makeProductFileUseCases } from './productFiles/productFileUseCases';
 import { makeBaseTableImportUseCases } from './import/baseTableImportUseCases';
 import { makeSettingsUseCases } from './settings/settingsUseCases';
 import { makeLookupUseCases } from './lookups/lookupUseCases';
@@ -76,5 +77,6 @@ export const createUseCases = (deps: UseCaseDeps): UseCases => ({
   settings: makeSettingsUseCases(deps),
   payments: makePaymentUseCases(deps),
   timeEntries: makeTimeEntryUseCases(deps),
+  productFiles: makeProductFileUseCases(deps),
   dashboard: makeDashboardUseCases(deps),
 });

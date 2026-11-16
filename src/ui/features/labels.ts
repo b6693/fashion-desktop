@@ -5,6 +5,7 @@ import { MASTER_STATUSES, type MasterStatus } from '../../domain/masterModels/Ma
 import { MODEL_STATUSES, type ModelStatus } from '../../domain/models/Model';
 import { BILLING_STAGES, CURRENCIES, PAYMENT_STATUSES, type BillingStage, type Currency, type PaymentStatus } from '../../domain/payments/Payment';
 import { WORK_TYPES, type WorkType } from '../../domain/timeEntries/TimeEntry';
+import { PRODUCT_FILE_STATUSES, type ProductFileStatus } from '../../domain/productFiles/ProductFile';
 import { SEASON_STATUSES, type SeasonStatus } from '../../domain/seasons/Season';
 import type { ModelSizeSource } from '../../domain/sizes/ModelSize';
 import { SIZE_TYPES, type SizeType } from '../../domain/sizes/Size';
@@ -19,6 +20,8 @@ export const versionStatusLabel = (status: VersionStatus): string => he.versionS
 export const billingStageOptions: readonly SelectOption[] = BILLING_STAGES.map((s) => ({ value: s, label: he.billingStage[s] }));
 export const paymentStatusOptions: readonly SelectOption[] = PAYMENT_STATUSES.map((s) => ({ value: s, label: he.paymentStatus[s] }));
 export const currencyOptions: readonly SelectOption[] = CURRENCIES.map((c) => ({ value: c, label: he.currency[c] }));
+export const productFileStatusLabel = (status: ProductFileStatus): string => he.productFileStatus[status];
+export const productFileStatusOptions: readonly SelectOption[] = PRODUCT_FILE_STATUSES.map((s) => ({ value: s, label: he.productFileStatus[s] }));
 export const workTypeOptions: readonly SelectOption[] = WORK_TYPES.map((w) => ({ value: w, label: he.workType[w] }));
 export const workTypeLabel = (workType: WorkType | null): string => (workType ? he.workType[workType] : he.timeEntries.noWorkType);
 export const billingStageLabel = (stage: BillingStage): string => he.billingStage[stage];
