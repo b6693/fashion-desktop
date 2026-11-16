@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { BackupStatus } from '../../application/UseCases';
 import type { BackupRecord } from '../../domain/backup/Backup';
-import type { BackupManifest } from '../../ports/services/BackupService';
+import type { VerifiedBackup } from '../../ports/services/RestoreService';
 import type { RuntimeCapabilities } from '../../ports/RuntimeCapabilities';
 import { appError } from '../../shared/AppError';
 import type { Uuid } from '../../shared/ids';
@@ -45,7 +45,7 @@ const status = (extra: Partial<BackupStatus> = {}): BackupStatus => ({
   history: [record],
   ...extra,
 });
-const manifest: BackupManifest = { folderName: 'MiddaTova-2026-11-10_090000', appVersion: '0.1.0', schemaVersion: 12, createdAt: '2026-11-10T09:00:00.000Z', kind: 'manual', sizeBytes: 1, sha256: 'x' };
+const manifest: VerifiedBackup = { counts: { clients: 2, models: 7, versions: 4 }, folderName: 'MiddaTova-2026-11-10_090000', appVersion: '0.1.0', schemaVersion: 12, createdAt: '2026-11-10T09:00:00.000Z', kind: 'manual', sizeBytes: 1, sha256: 'x' };
 
 describe('backup screen (docs/02 §12)', () => {
   it('shows the folder, the last backup and the history; "backup now" reports the new folder', async () => {
@@ -76,7 +76,7 @@ describe('backup screen (docs/02 §12)', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: t.chooseBackup }));
     const dialog = screen.getByRole('dialog', { name: t.confirmTitle });
-    expect(within(dialog).getByText(fill(t.confirmText, { date: formatDateTime(manifest.createdAt), version: '0.1.0' }))).toBeInTheDocument();
+    expect(within(dialog).getByText(fill(t.confirmText, { date: formatDateTime(manifest.createdAt), version: '0.1.0', clients: 2, models: 7, versions: 4 }))).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: t.confirm }));
     expect(restore).toHaveBeenCalledWith('E:\\b');
 

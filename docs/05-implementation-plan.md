@@ -195,6 +195,8 @@ src/ui/features/<x>/, src/ui/pages/
 
 **חלוקה (2026-11-16):** 9א – גיבוי, שחזור, גיבוי לפני migration, אשף הפעלה ראשונה; 9ב – מתקין (NSIS, ללא חתימה – D-13), מסמך התקנה, מעבר על תרחישי הקבלה ורשימת בדיקה ידנית. החלטות (הוכרעו): D-08, D-10, D-13. חבילות: אין (SHA-256 בקוד שלנו; גיבוי ב-`VACUUM INTO`).
 
+**9ב (בוצע 2026-11-16):** `bundle.targets = ["nsis"]`, `installMode = currentUser`, מתקין בעברית עם קובץ תרגום להודעות של Tauri (`src-tauri/installer/Hebrew.nsh`); NSIS 3.13 ו-`nsis_tauri_utils` הורדו בבנייה הראשונה מהמאגר הרשמי של Tauri (באישור – D-13). מסמך התקנה: `docs/08-installation.md`. AT-21: סיכום השחזור כולל ספירת לקוחות / דגמים / גרסאות. `06-acceptance-tests.md`: מיפוי תרחישים לבדיקות ורשימת בדיקה ידנית. נותר: בדיקה ידנית במחשב נקי.
+
 **קבצים צפויים:** `0012_backup_history.sql` (המספור זז – שלב 8 הוסיף 0009–0011); `src-tauri/src/backup.rs`; `src/application/backup/` (use cases); `src/infrastructure/local/tauri/{TauriBackupService,TauriRestoreService}.ts`; פקודות Rust `create_backup`, `verify_backup`, `restore_backup`; מסך גיבוי ושחזור; גיבוי לפני migration; אשף הפעלה ראשונה – "שחזר מגיבוי"; הגדרות bundler; מסמך התקנה.
 
 **תלויות:** כל השלבים. החלטות: D-08 (חוסמת), D-13, D-10.

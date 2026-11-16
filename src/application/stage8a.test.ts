@@ -6,7 +6,7 @@ import { FakeWorkspace } from './testing/fakeWorkspace';
 import { FakeClock, InMemoryUnitOfWork, SequentialIds, fakeDiagnostics, silentLogger } from './testing/fakes';
 import { failure, value } from './testing/setupUseCases';
 
-// Stage 8א – charges (BR-21, D-12, D-22; docs/02-ui-spec.md §10, §8.11; AT-19).
+// Stage 8א – charges (BR-21, D-12, D-22; docs/02-ui-spec.md §10, §8.11).
 
 const today = '2026-11-15' as IsoDate;
 
@@ -82,7 +82,7 @@ const seed = async () => {
   return { uow, workspace, clock, useCases, client, other, summer, winter, otherSeason, model };
 };
 
-describe('charges (BR-21, AT-19)', () => {
+describe('charges (BR-21)', () => {
   it('creates a charge for a model; shekels by default; the list shows names and is newest first', async () => {
     const { useCases, client, summer, model } = await seed();
     const first = value(await useCases.payments.create({ clientId: client.id, seasonId: summer.id, modelId: model.id, billingStage: 'model_sample', amount: 1250.5, chargeDate: '2026-11-01' }));

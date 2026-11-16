@@ -16,6 +16,7 @@ import type { ModelFileView } from '../ports/repositories/FileReferenceRepositor
 import type { DeviceSettings } from '../ports/services/AppSettingsService';
 import type { BackupRecord, BackupWarning } from '../domain/backup/Backup';
 import type { BackupManifest } from '../ports/services/BackupService';
+import type { VerifiedBackup } from '../ports/services/RestoreService';
 import type { CurrencyTotal, PaymentInput } from '../domain/payments/Payment';
 import type { PaymentListFilter, PaymentSummary } from '../ports/repositories/PaymentRepository';
 import type { TimeEntry, TimeEntryInput } from '../domain/timeEntries/TimeEntry';
@@ -604,7 +605,7 @@ export interface BackupUseCases {
   /** Called when the program closes – at most once a day, skipped when the folder is not reachable; never fails. */
   onExit(): Promise<Result<ExitBackupOutcome>>;
   /** Picks a backup folder and checks it without changing anything. */
-  chooseRestore(): Promise<Result<{ readonly handle: string; readonly manifest: BackupManifest } | null>>;
+  chooseRestore(): Promise<Result<{ readonly handle: string; readonly manifest: VerifiedBackup } | null>>;
   /** Safety backup, restore, then the program starts again. */
   restore(handle: string): Promise<Result<BackupManifest>>;
   /** At start: records a restore done before the restart in the restored database. */

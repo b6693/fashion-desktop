@@ -46,6 +46,7 @@ src/
 | `docs/05-implementation-plan.md` | שלבי בנייה 0–9 |
 | `docs/06-acceptance-tests.md` | תרחישי קבלה (AT-xx) |
 | `docs/07-open-decisions.md` | החלטות פתוחות (D-xx) |
+| `docs/08-installation.md` | התקנה, גיבוי ומעבר מחשב – למשתמשת |
 | `prompts/` | פרומפטים לשלבי עבודה |
 
 סימוני מקור במסמכים: `[SYS §n]` = system-spec, `[UX]` = ux-spec, `[BP §n]` = airtable-blueprint.

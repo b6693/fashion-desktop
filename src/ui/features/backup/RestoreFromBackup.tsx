@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { BackupManifest } from '../../../ports/services/BackupService';
+import type { VerifiedBackup } from '../../../ports/services/RestoreService';
 import { ConfirmDialog } from '../../components/Dialog';
 import { ActionError } from '../../components/StatusViews';
 import { he } from '../../i18n/he';
@@ -18,7 +18,7 @@ const t = he.backup;
 export const RestoreFromBackup = () => {
   const useCases = useUseCases();
   const action = useSubmit();
-  const [chosen, setChosen] = useState<{ handle: string; manifest: BackupManifest } | null>(null);
+  const [chosen, setChosen] = useState<{ handle: string; manifest: VerifiedBackup } | null>(null);
 
   const choose = async () => {
     const result = await action.submit(() => useCases.backup.chooseRestore());
@@ -35,7 +35,7 @@ export const RestoreFromBackup = () => {
       {chosen && (
         <ConfirmDialog
           title={t.confirmTitle}
-          message={fill(t.confirmText, { date: formatDateTime(chosen.manifest.createdAt), version: chosen.manifest.appVersion })}
+          message={fill(t.confirmText, { date: formatDateTime(chosen.manifest.createdAt), version: chosen.manifest.appVersion, ...chosen.manifest.counts })}
           confirmLabel={action.submitting ? t.restoring : t.confirm}
           busy={action.submitting}
           error={action.error ? errorMessage(action.error) : null}

@@ -49,7 +49,7 @@ describe('local time helpers', () => {
   });
 });
 
-describe('timer in the model header (D-21)', () => {
+describe('timer in the model header (D-21, AT-19)', () => {
   it('start, then "running since" with stop; stop reports the added time', async () => {
     const activeFn = vi.fn().mockResolvedValueOnce(ok(null)).mockResolvedValue(ok(active(model.id, model.name)));
     const start = vi.fn(async () => ok(entry(9, { endedAt: null, durationMinutes: null })));

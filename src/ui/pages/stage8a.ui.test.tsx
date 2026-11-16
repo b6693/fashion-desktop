@@ -14,7 +14,7 @@ import { he } from '../i18n/he';
 import { mockUseCases, renderApp, type UseCaseOverrides } from '../testing/renderApp';
 
 // Stage 8א screens with mocked use cases: payments screen, model payments tab, dashboard
-// (docs/02 §1, §10, §8.11; BR-21, D-12, D-22; AT-19).
+// (docs/02 §1, §10, §8.11; BR-21, D-12, D-22).
 
 const T = '2026-11-15T10:00:00.000Z' as IsoDateTime;
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}` as Uuid;

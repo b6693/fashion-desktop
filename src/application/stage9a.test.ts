@@ -60,7 +60,7 @@ class FakeBackups implements BackupService, RestoreService {
   async verify(handle: string) {
     const manifest = this.backups.get(handle);
     if (!manifest) throw new AppErrorException(appError('FILE_ERROR', 'no', { reason: 'backup_not_a_backup' }));
-    return manifest;
+    return { ...manifest, counts: { clients: 2, models: 5, versions: 3 } };
   }
   async restore(handle: string) {
     const manifest = await this.verify(handle);
@@ -159,6 +159,7 @@ describe('restore (BR-17, AT-21, AT-22)', () => {
 
     const chosen = value(await useCases.backup.chooseRestore());
     expect(chosen?.manifest.folderName).toBe(old.folderName);
+    expect(chosen?.manifest.counts).toEqual({ clients: 2, models: 5, versions: 3 });
     value(await useCases.backup.restore(chosen?.handle ?? ''));
     expect(backups.restored).toEqual([old.folderName]);
     expect(backups.restarts).toBe(1);

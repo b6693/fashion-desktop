@@ -39,7 +39,7 @@ const seed = async () => {
   return { uow, clock, useCases, model: await create('נייסי'), other: await create('גולף') };
 };
 
-describe('timer (D-21)', () => {
+describe('timer (D-21, AT-19)', () => {
   it('start and stop: the duration is saved and added to the model total; the timer shows on the dashboard', async () => {
     const { useCases, clock, model } = await seed();
     const started = value(await useCases.timeEntries.start(model.id, { workType: 'drafting' }));

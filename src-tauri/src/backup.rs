@@ -5,6 +5,7 @@
 use crate::db::{Database, DbError};
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize, Serializer};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const DB_FILE: &str = "app.db";
@@ -138,6 +139,37 @@ pub fn verify(folder: &Path, supported_schema: i64) -> Result<Manifest, BackupEr
         return Err(BackupError::TooNew(schema, supported_schema));
     }
     Ok(manifest)
+}
+
+/// A verified backup with row counts for the restore summary (AT-21).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Verified {
+    #[serde(flatten)]
+    pub manifest: Manifest,
+    pub counts: BTreeMap<String, i64>,
+}
+
+/// Counts rows of the given tables in the backup copy (read-only). The table names come from TypeScript, so
+/// Rust knows no schema; a name that is not a plain identifier is refused, a missing table counts 0.
+pub fn count_rows(folder: &Path, tables: &[String]) -> Result<BTreeMap<String, i64>, BackupError> {
+    let connection = Connection::open_with_flags(folder.join(DB_FILE), OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let mut counts = BTreeMap::new();
+    for table in tables {
+        if table.is_empty() || !table.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            return Err(BackupError::InvalidName(table.clone()));
+        }
+        let exists: i64 = connection.query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1", [table], |row| row.get(0))?;
+        let count = if exists == 0 { 0 } else { connection.query_row(&format!("SELECT COUNT(*) FROM \"{table}\""), [], |row| row.get(0))? };
+        counts.insert(table.clone(), count);
+    }
+    Ok(counts)
+}
+
+/// `verify` plus the row counts of `tables`.
+pub fn verify_with_counts(folder: &Path, supported_schema: i64, tables: &[String]) -> Result<Verified, BackupError> {
+    let manifest = verify(folder, supported_schema)?;
+    Ok(Verified { manifest, counts: count_rows(folder, tables)? })
 }
 
 /// Verifies again, then replaces the live database with the backup copy.
@@ -285,6 +317,20 @@ mod tests {
         std::fs::write(folder.join(DB_FILE), bytes).unwrap();
         assert!(matches!(verify(&folder, 12), Err(BackupError::Damaged(_))));
         assert!(matches!(verify(dir.path(), 12), Err(BackupError::NotABackup(_))));
+    }
+
+    #[test]
+    fn verified_backup_reports_row_counts_and_refuses_odd_table_names() {
+        let (dir, db) = live();
+        let target = dir.path().join("b");
+        std::fs::create_dir(&target).unwrap();
+        create(&db, &target, "MiddaTova-1", "manual", "0.1.0", "x").unwrap();
+        let folder = target.join("MiddaTova-1");
+        let verified = verify_with_counts(&folder, 12, &["t".to_string(), "missing".to_string()]).unwrap();
+        assert_eq!(verified.counts.get("t"), Some(&1));
+        assert_eq!(verified.counts.get("missing"), Some(&0));
+        assert_eq!(serde_json::to_value(&verified).unwrap()["schemaVersion"], 12);
+        assert!(matches!(count_rows(&folder, &["t; DROP TABLE t".to_string()]), Err(BackupError::InvalidName(_))));
     }
 
     #[test]

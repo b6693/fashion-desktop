@@ -131,8 +131,8 @@ fn backup_create(
 }
 
 #[tauri::command(async)]
-fn backup_verify(path: String, supported_schema: i64) -> Result<Manifest, BackupError> {
-    backup::verify(&backup::folder_of(&path), supported_schema)
+fn backup_verify(path: String, supported_schema: i64, count_tables: Vec<String>) -> Result<backup::Verified, BackupError> {
+    backup::verify_with_counts(&backup::folder_of(&path), supported_schema, &count_tables)
 }
 
 #[tauri::command(async)]
