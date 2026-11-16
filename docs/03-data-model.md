@@ -546,13 +546,14 @@ application_settings, backup_history (עצמאיות)
 | started_at | TEXT | כן | ISO-8601 UTC |
 | ended_at | TEXT | לא | NULL = טיימר פעיל |
 | duration_minutes | INTEGER | לא | נקבע בעצירה |
-| work_type | TEXT | לא | `drafting` / `size_chart` / `grading` / `corrections` / `product_file` / `other` |
+| work_type | TEXT | לא | `drafting` / `size_chart` / `grading` / `sample` / `corrections` / `product_file` / `other` (D-25) |
 | note | TEXT | לא | |
+| created_at, updated_at | TEXT | כן | |
 
 - **CHECK:** `ended_at IS NULL OR ended_at >= started_at`; `(ended_at IS NULL) = (duration_minutes IS NULL)`.
 - **FK:** `model_id → models RESTRICT`.
 - **Indexes:** `model_id`, `started_at`.
-- **Unique (חלקי):** טיימר פעיל אחד – `CREATE UNIQUE INDEX ux_time_entries_active ON time_entries((1)) WHERE ended_at IS NULL` (גלובלי) או `ON time_entries(model_id) WHERE ended_at IS NULL` (לדגם) – D-21.
+- **Unique (חלקי, D-21 – גלובלי):** טיימר פעיל אחד במערכת – `CREATE UNIQUE INDEX ux_time_entries_active ON time_entries (ended_at IS NULL) WHERE ended_at IS NULL`.
 - **הושמט מהמקור:** "סטטוס" (פעיל / הסתיים) – נגזר מ-`ended_at`; "תאריך" – נגזר מ-`started_at`.
 
 ## 25. application_settings

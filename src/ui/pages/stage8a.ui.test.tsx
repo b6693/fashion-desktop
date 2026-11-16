@@ -171,6 +171,9 @@ describe('dashboard (docs/02 §1)', () => {
           { currency: 'USD' as const, amountMinor: 3000, count: 1 },
         ],
         overduePayments: [],
+        activeTimer: null,
+        awaitingSample: { count: 0, models: [] },
+        awaitingCorrections: { count: 0, models: [] },
       }),
     );
     renderApp('/', mockUseCases({ dashboard: { getSummary } }));
@@ -195,6 +198,9 @@ describe('dashboard (docs/02 §1)', () => {
           { currency: 'USD' as const, amountMinor: 3000, count: 1 },
         ],
         overduePayments: [],
+        activeTimer: null,
+        awaitingSample: { count: 0, models: [] },
+        awaitingCorrections: { count: 0, models: [] },
       }),
     );
     renderApp('/', mockUseCases({ dashboard: { getSummary } }));

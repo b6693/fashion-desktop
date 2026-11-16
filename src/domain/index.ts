@@ -22,3 +22,4 @@ export * from './versions/buildSnapshot';
 export * from './export/exportTable';
 export * from './files/FileReference';
 export * from './payments/Payment';
+export * from './timeEntries/TimeEntry';

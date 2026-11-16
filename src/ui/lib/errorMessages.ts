@@ -15,6 +15,7 @@ const reasons: Readonly<Record<string, string>> = {
   model_has_duplicates: he.models.deleteBlocked,
   model_is_master_source: he.models.deleteBlocked,
   model_has_payments: he.models.deleteBlocked,
+  model_has_time_entries: he.models.deleteBlocked,
   client_has_payments: he.clients.deleteBlocked,
   season_has_payments: he.seasons.deleteBlocked,
 };

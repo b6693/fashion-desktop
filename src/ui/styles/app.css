@@ -1088,3 +1088,27 @@ img.gallery-cover {
   flex-wrap: wrap;
   gap: 0.25rem;
 }
+
+/* Stage 8ב – timer (docs/02-ui-spec.md §8, §8.12, §1). No live clock [SYS §23]. */
+
+.timer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.panel--timer {
+  border-color: var(--color-ok-text);
+}
+
+.stat-inline {
+  margin: 0;
+  font-weight: 600;
+}
+
+.time-entries .actions {
+  display: flex;
+  gap: 0.25rem;
+}

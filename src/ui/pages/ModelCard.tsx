@@ -8,6 +8,8 @@ import { modelStatusLabel } from '../features/labels';
 import { CorrectionsTab } from '../features/corrections/CorrectionsTab';
 import { FilesTab } from '../features/files/FilesTab';
 import { PaymentsTab } from '../features/payments/PaymentsTab';
+import { TimeEntriesTab } from '../features/timeEntries/TimeEntriesTab';
+import { TimerButton } from '../features/timeEntries/TimerButton';
 import { ModelCover } from '../features/files/ModelCover';
 import { SaveAsMasterDialog } from '../features/masterModels/SaveAsMasterDialog';
 import { ModelGeneralTab } from '../features/models/ModelGeneralTab';
@@ -26,7 +28,7 @@ import { useUseCases } from '../ServicesProvider';
 
 const t = he.models;
 
-// docs/02-ui-spec.md §8 – all twelve tabs are listed; stage 8א adds payments.
+// docs/02-ui-spec.md §8 – all twelve tabs are listed; stage 8ב adds time entries.
 const TABS = [
   'general',
   'files',
@@ -42,7 +44,7 @@ const TABS = [
   'timeEntries',
 ] as const;
 type Tab = (typeof TABS)[number];
-const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'files', 'sizes', 'parameters', 'baseSize', 'gradingRules', 'workingTable', 'versions', 'corrections', 'payments']);
+const ENABLED: ReadonlySet<Tab> = new Set<Tab>(['general', 'files', 'sizes', 'parameters', 'baseSize', 'gradingRules', 'workingTable', 'versions', 'corrections', 'payments', 'timeEntries']);
 
 /** Model card (docs/02-ui-spec.md §8): header, actions (archive / delete – D-23) and the tabs built so far. */
 export const ModelCardPage = () => {
@@ -55,6 +57,9 @@ export const ModelCardPage = () => {
   const [savingAsMaster, setSavingAsMaster] = useState(false);
   // Bumped when the cover changes so the header image reloads.
   const [coverVersion, setCoverVersion] = useState(0);
+  // Bumped when the timer changes in the header or in the time entries tab, so the other one reloads.
+  const [timeVersion, setTimeVersion] = useState(0);
+  const timeChanged = () => setTimeVersion((v) => v + 1);
   // The open tab lives in the URL (?tab=sizes) so it survives a reload.
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab') as Tab | null;
@@ -92,6 +97,7 @@ export const ModelCardPage = () => {
         </h1>
         <span className="badge badge--status">{modelStatusLabel(model.status)}</span>
         {archived && <span className="badge">{t.archived}</span>}
+        <TimerButton key={'timer-' + timeVersion} modelId={model.id} onChanged={timeChanged} />
       </header>
       {archived && <p className="notice">{t.archivedNotice}</p>}
       <div className="toolbar">
@@ -137,6 +143,7 @@ export const ModelCardPage = () => {
         {tab === 'versions' && <VersionsTab modelId={model.id} />}
         {tab === 'corrections' && <CorrectionsTab modelId={model.id} />}
         {tab === 'payments' && <PaymentsTab model={model} />}
+        {tab === 'timeEntries' && <TimeEntriesTab key={'entries-' + timeVersion} modelId={model.id} onChanged={timeChanged} />}
       </div>
 
       {savingAsMaster && (

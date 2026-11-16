@@ -267,6 +267,8 @@ export const makeModelUseCases = ({ uow, clock, ids, logger }: ModelDeps): Model
           if (masters > 0) throw hasDependents('model_is_master_source', masters);
           const payments = await repos.payments.list({ modelId: id });
           if (payments.length > 0) throw hasDependents('model_has_payments', payments.length);
+          const entries = await repos.timeEntries.listByModel(id);
+          if (entries.length > 0) throw hasDependents('model_has_time_entries', entries.length);
           await repos.models.delete(id);
           logger.info('model deleted', { modelId: id });
           return null;

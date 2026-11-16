@@ -180,7 +180,7 @@ src/ui/features/<x>/, src/ui/pages/
 **מטרה:** חיובים, טיימר ודיווחי זמן, תיקי מוצר, Dashboard מלא. מחולק לשלושה חלקים (הוכרע 2026-11-15), כל אחד נבדק ונשמר בנפרד:
 
 - **8א – תשלומים:** `0009_payments.sql`; `src/domain/payments/Payment.ts` (שלבים, סטטוסים, מטבע ש"ח / דולר, סכום באגורות / סנטים, "באיחור" מחושב – D-22); `PaymentRepository` + מימוש; use cases `payments.{list,get,create,update,markPaid,cancel,delete,attachDocument,openDocument,removeDocument}`; `ExternalApplicationService.openUrl` (פקודת `open_url`, http/https בלבד); `Clock.today()` – התאריך המקומי; מסך תשלומים, לשונית תשלומים, ספירות וסכומים ב-Dashboard.
-- **8ב – דיווחי זמן:** `0010_time_entries.sql`; טיימר יחיד (D-21), עריכה ידנית, סוגי עבודה (D-25); לשונית דיווחי זמן, כפתור טיימר בכותרת הדגם, טיימר פעיל וממתינים ב-Dashboard.
+- **8ב – דיווחי זמן:** `0010_time_entries.sql`; `src/domain/timeEntries/TimeEntry.ts`; `TimeEntryRepository` + מימוש; use cases `timeEntries.{list,active,start,stop,create,update,delete}`; טיימר יחיד (D-21), עריכה ידנית, סוגי עבודה (D-25); לשונית דיווחי זמן, כפתור טיימר בכותרת הדגם, טיימר פעיל וממתינים ב-Dashboard.
 - **8ג – תיקי מוצר:** `0011_product_files.sql`; תיק מוצר, דגמים בתיק (D-06), תיקייה וקובצי PDF מקושרים (D-09); מסך תיקי מוצר, כרטיס תיק, לשונית תיק מוצר.
 
 **תלויות:** שלבים 1, 7. החלטות (הוכרעו): D-06, D-12, D-21, D-22, D-25. חבילות: אין.

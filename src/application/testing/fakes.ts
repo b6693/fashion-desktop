@@ -17,6 +17,8 @@ import type { FileReference, ModelFile } from '../../domain/files/FileReference'
 import type { FileReferenceRepository, ModelFileView } from '../../ports/repositories/FileReferenceRepository';
 import type { Payment } from '../../domain/payments/Payment';
 import type { PaymentListFilter, PaymentRepository, PaymentSummary } from '../../ports/repositories/PaymentRepository';
+import type { TimeEntry } from '../../domain/timeEntries/TimeEntry';
+import type { TimeEntryRepository } from '../../ports/repositories/TimeEntryRepository';
 import { sameSize, type Size, type SizeType } from '../../domain/sizes/Size';
 import type { SizeSet, SizeSetItem } from '../../domain/sizes/SizeSet';
 import type { ApplicationSetting, ApplicationSettingsRepository } from '../../ports/repositories/ApplicationSettingsRepository';
@@ -74,6 +76,7 @@ export interface Tables {
   /** models.folder_file_reference_id */
   modelFolders: Map<string, string>;
   payments: Map<string, Payment>;
+  timeEntries: Map<string, TimeEntry>;
 }
 
 export const emptyTables = (): Tables => ({
@@ -102,6 +105,7 @@ export const emptyTables = (): Tables => ({
   modelFiles: new Map(),
   modelFolders: new Map(),
   payments: new Map(),
+  timeEntries: new Map(),
 });
 
 /** ON DELETE CASCADE of working table cells. */
@@ -739,6 +743,43 @@ class PaymentRepo implements PaymentRepository {
   }
 }
 
+class TimeEntryRepo implements TimeEntryRepository {
+  constructor(private readonly t: Tables) {}
+  /** ux_time_entries_active (D-21). */
+  private checkActive(entry: TimeEntry) {
+    if (entry.endedAt === null && [...this.t.timeEntries.values()].some((e) => e.endedAt === null && e.id !== entry.id)) {
+      throw new Error('UNIQUE constraint failed: index ux_time_entries_active');
+    }
+  }
+  async listByModel(modelId: string) {
+    return [...this.t.timeEntries.values()]
+      .map((e, index) => ({ e, index }))
+      .filter(({ e }) => e.modelId === modelId)
+      .sort((a, b) => b.e.startedAt.localeCompare(a.e.startedAt) || b.index - a.index)
+      .map(({ e }) => e);
+  }
+  async get(id: string) {
+    return this.t.timeEntries.get(id) ?? null;
+  }
+  async getActive() {
+    const entry = [...this.t.timeEntries.values()].find((e) => e.endedAt === null);
+    if (!entry) return null;
+    const model = this.t.models.get(entry.modelId);
+    return { ...entry, modelName: model?.name ?? '', clientName: model ? (this.t.clients.get(model.clientId)?.name ?? '') : '' };
+  }
+  async insert(entry: TimeEntry) {
+    this.checkActive(entry);
+    this.t.timeEntries.set(entry.id, entry);
+  }
+  async update(entry: TimeEntry) {
+    this.checkActive(entry);
+    this.t.timeEntries.set(entry.id, entry);
+  }
+  async delete(id: string) {
+    this.t.timeEntries.delete(id);
+  }
+}
+
 export const createInMemoryRepositories = (t: Tables): Repositories => ({
   applicationSettings: new SettingsRepo(t),
   clients: new ClientRepo(t),
@@ -757,6 +798,7 @@ export const createInMemoryRepositories = (t: Tables): Repositories => ({
   masterModels: new MasterModelRepo(t),
   files: new FileReferenceRepo(t),
   payments: new PaymentRepo(t),
+  timeEntries: new TimeEntryRepo(t),
 });
 
 /** Transactional in-memory UnitOfWork: work runs on a copy that replaces the tables only on success. */

@@ -23,15 +23,15 @@ describe('migrations', () => {
   });
   afterEach(() => db.cleanup());
 
-  it('brings an empty database to the latest version (9) with the stage 0–8א tables', async () => {
+  it('brings an empty database to the latest version (10) with the stage 0–8ב tables', async () => {
     const executor = withErrorMapping(db.open());
     await configureConnection(executor);
 
     const outcome = await runMigrations(executor, MIGRATIONS, testLogger);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(9);
-    expect(outcome).toEqual({ fromVersion: 0, toVersion: 9 });
-    expect(await readSchemaVersion(executor)).toBe(9);
+    expect(LATEST_SCHEMA_VERSION).toBe(10);
+    expect(outcome).toEqual({ fromVersion: 0, toVersion: 10 });
+    expect(await readSchemaVersion(executor)).toBe(10);
     const tables = await executor.select<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     );
@@ -58,6 +58,7 @@ describe('migrations', () => {
       'size_set_items',
       'size_sets',
       'sizes',
+      'time_entries',
       'version_values',
       'working_table_values',
     ]);

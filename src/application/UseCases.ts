@@ -16,6 +16,8 @@ import type { ModelFileView } from '../ports/repositories/FileReferenceRepositor
 import type { DeviceSettings } from '../ports/services/AppSettingsService';
 import type { CurrencyTotal, PaymentInput } from '../domain/payments/Payment';
 import type { PaymentListFilter, PaymentSummary } from '../ports/repositories/PaymentRepository';
+import type { TimeEntry, TimeEntryInput } from '../domain/timeEntries/TimeEntry';
+import type { ActiveTimeEntry } from '../ports/repositories/TimeEntryRepository';
 import type { ImportChoices } from '../domain/import/deriveGrading';
 import type { ModelParameter, ParameterInput } from '../domain/parameters/ModelParameter';
 import type { DictionaryEntry, DictionaryEntryInput } from '../domain/parameters/ParameterDictionary';
@@ -342,6 +344,16 @@ export interface DashboardSummary {
   /** Stage 8א (D-22): charges not paid and not cancelled, and those overdue – per currency. */
   readonly outstandingPayments: readonly CurrencyTotal[];
   readonly overduePayments: readonly CurrencyTotal[];
+  /** Stage 8ב: the running timer (D-21), and models waiting for a sample / for corrections. */
+  readonly activeTimer: ActiveTimeEntry | null;
+  readonly awaitingSample: ModelShortList;
+  readonly awaitingCorrections: ModelShortList;
+}
+
+/** A count with up to five models (docs/02-ui-spec.md §1). */
+export interface ModelShortList {
+  readonly count: number;
+  readonly models: readonly { readonly id: string; readonly name: string; readonly clientName: string }[];
 }
 
 export interface DashboardUseCases {
@@ -485,6 +497,32 @@ export interface PaymentUseCases {
   openDocument(id: string): Promise<Result<null>>;
 }
 
+export interface TimeEntryList {
+  /** Newest first. */
+  readonly entries: readonly TimeEntry[];
+  /** Finished entries only (BR-22). */
+  readonly totalMinutes: number;
+  /** The running timer anywhere in the program (D-21). */
+  readonly active: ActiveTimeEntry | null;
+}
+
+/** Time tracking (BR-22, D-21, D-25). */
+export interface TimeEntryUseCases {
+  list(modelId: string): Promise<Result<TimeEntryList>>;
+  active(): Promise<Result<ActiveTimeEntry | null>>;
+  /**
+   * Starts the timer on the model. A timer running on another model fails with reason
+   * "timer_running_elsewhere" (details: text = model name, modelId) unless `stopOther` – then both happen together.
+   */
+  start(modelId: string, options?: { readonly workType?: string | null; readonly note?: string | null; readonly stopOther?: boolean }): Promise<Result<TimeEntry>>;
+  /** Stops the running timer, wherever it is. */
+  stop(): Promise<Result<TimeEntry>>;
+  /** A manual entry with start and end. */
+  create(modelId: string, input: TimeEntryInput): Promise<Result<TimeEntry>>;
+  update(id: string, input: TimeEntryInput): Promise<Result<TimeEntry>>;
+  delete(id: string): Promise<Result<null>>;
+}
+
 export interface UseCases {
   readonly system: SystemUseCases;
   readonly clients: ClientUseCases;
@@ -505,5 +543,6 @@ export interface UseCases {
   readonly files: FileUseCases;
   readonly settings: SettingsUseCases;
   readonly payments: PaymentUseCases;
+  readonly timeEntries: TimeEntryUseCases;
   readonly dashboard: DashboardUseCases;
 }

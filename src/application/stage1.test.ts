@@ -175,7 +175,7 @@ describe('models', () => {
     expect(value(await useCases.models.archive(model.id)).archivedAt).toBe('2026-10-20T10:00:00.000Z');
     expect(value(await useCases.models.list())).toEqual([]);
     expect(value(await useCases.models.list({ includeArchived: true }))).toHaveLength(1);
-    expect(value(await useCases.dashboard.getSummary())).toEqual({ activeClientCount: 2, openModelCount: 0, outstandingPayments: [], overduePayments: [] });
+    expect(value(await useCases.dashboard.getSummary())).toEqual({ activeClientCount: 2, openModelCount: 0, outstandingPayments: [], overduePayments: [], activeTimer: null, awaitingSample: { count: 0, models: [] }, awaitingCorrections: { count: 0, models: [] } });
 
     expect(value(await useCases.models.unarchive(model.id)).archivedAt).toBeNull();
     expect(value(await useCases.models.list())).toHaveLength(1);

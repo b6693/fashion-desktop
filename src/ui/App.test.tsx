@@ -7,7 +7,7 @@ import { ok } from '../shared/Result';
 import { mockUseCases, renderApp } from './testing/renderApp';
 
 const withDashboard = () =>
-  mockUseCases({ dashboard: { getSummary: async () => ok({ activeClientCount: 0, openModelCount: 0, outstandingPayments: [], overduePayments: [] }) } });
+  mockUseCases({ dashboard: { getSummary: async () => ok({ activeClientCount: 0, openModelCount: 0, outstandingPayments: [], overduePayments: [], activeTimer: null, awaitingSample: { count: 0, models: [] }, awaitingCorrections: { count: 0, models: [] } }) } });
 
 describe('application shell', () => {
   it('declares RTL Hebrew on the document root', () => {

@@ -7,6 +7,7 @@ import { routes } from '../routes';
 import { useUseCases } from '../ServicesProvider';
 import type { CurrencyTotal } from '../../domain/payments/Payment';
 import { formatMoney } from '../features/labels';
+import { DashboardWork } from '../features/timeEntries/DashboardWork';
 
 const t = he.dashboard;
 
@@ -68,6 +69,7 @@ export const DashboardPage = () => {
               <span className="stat-label">{t.overduePayments}</span>
             </Link>
           </div>
+          <DashboardWork summary={state.value} onStopped={() => void reload()} />
           {state.value.activeClientCount === 0 && <EmptyView message={t.noClients} />}
           {state.value.activeClientCount > 0 && state.value.openModelCount === 0 && <EmptyView message={t.noModels} />}
         </>
