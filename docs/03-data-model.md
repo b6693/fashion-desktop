@@ -593,8 +593,8 @@ application_settings, backup_history (עצמאיות)
 | operation | TEXT | כן | `backup` / `restore` |
 | kind | TEXT | כן | `manual` / `automatic` / `pre_restore` / `pre_migration` |
 | status | TEXT | כן | `success` / `failed` |
-| file_name | TEXT | לא | שם קובץ הגיבוי בתוך `backupDir` (לא נתיב מוחלט) |
-| includes_files | INTEGER | כן | |
+| file_name | TEXT | לא | שם תיקיית הגיבוי בתוך `backupDir` (לא נתיב מוחלט) |
+| includes_files | INTEGER | כן | תמיד 0 ב-MVP (D-08) |
 | size_bytes | INTEGER | לא | |
 | schema_version | INTEGER | כן | |
 | app_version | TEXT | כן | |

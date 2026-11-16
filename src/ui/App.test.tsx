@@ -33,12 +33,12 @@ describe('application shell', () => {
     }
   });
 
-  it('shows a placeholder for business screens that are not built yet', async () => {
+  it('every screen in the menu is built – the backup screen opens (stage 9)', async () => {
     renderApp('/', withDashboard());
 
     await userEvent.click(screen.getByRole('link', { name: he.nav.backup }));
 
     expect(screen.getByRole('heading', { level: 1, name: he.nav.backup })).toBeInTheDocument();
-    expect(screen.getByText(he.comingSoon.message)).toBeInTheDocument();
+    expect(screen.queryByText(he.comingSoon.message)).not.toBeInTheDocument();
   });
 });

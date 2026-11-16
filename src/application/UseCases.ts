@@ -14,6 +14,8 @@ import type { BaseTable } from '../domain/import/baseTable';
 import type { FileReference } from '../domain/files/FileReference';
 import type { ModelFileView } from '../ports/repositories/FileReferenceRepository';
 import type { DeviceSettings } from '../ports/services/AppSettingsService';
+import type { BackupRecord, BackupWarning } from '../domain/backup/Backup';
+import type { BackupManifest } from '../ports/services/BackupService';
 import type { CurrencyTotal, PaymentInput } from '../domain/payments/Payment';
 import type { PaymentListFilter, PaymentSummary } from '../ports/repositories/PaymentRepository';
 import type { TimeEntry, TimeEntryInput } from '../domain/timeEntries/TimeEntry';
@@ -578,6 +580,40 @@ export interface ProductFileUseCases {
   unlinkFile(fileId: string): Promise<Result<null>>;
 }
 
+/** The backup screen (docs/02-ui-spec.md §12, D-08). */
+export interface BackupStatus {
+  /** Shown to the user as chosen; null = not chosen. */
+  readonly backupDir: string | null;
+  /** The folder is reachable now (an external drive may be unplugged). */
+  readonly available: boolean;
+  readonly autoOnExit: boolean;
+  readonly lastBackupAt: string | null;
+  readonly warning: BackupWarning;
+  /** Newest first. */
+  readonly history: readonly BackupRecord[];
+}
+
+export type ExitBackupOutcome = 'done' | 'skipped' | 'failed';
+
+/** Backup and restore (D-08, BR-17). Methods returning null: the user cancelled the dialog. */
+export interface BackupUseCases {
+  status(): Promise<Result<BackupStatus>>;
+  chooseFolder(): Promise<Result<BackupStatus | null>>;
+  setAutoOnExit(enabled: boolean): Promise<Result<BackupStatus>>;
+  backupNow(): Promise<Result<BackupManifest>>;
+  /** Called when the program closes – at most once a day, skipped when the folder is not reachable; never fails. */
+  onExit(): Promise<Result<ExitBackupOutcome>>;
+  /** Picks a backup folder and checks it without changing anything. */
+  chooseRestore(): Promise<Result<{ readonly handle: string; readonly manifest: BackupManifest } | null>>;
+  /** Safety backup, restore, then the program starts again. */
+  restore(handle: string): Promise<Result<BackupManifest>>;
+  /** At start: records a restore done before the restart in the restored database. */
+  completePendingRestore(): Promise<Result<boolean>>;
+  /** First-run wizard: an empty database and setup not completed (AT-22). */
+  firstRun(): Promise<Result<{ readonly needed: boolean }>>;
+  completeSetup(): Promise<Result<null>>;
+}
+
 export interface UseCases {
   readonly system: SystemUseCases;
   readonly clients: ClientUseCases;
@@ -600,5 +636,6 @@ export interface UseCases {
   readonly payments: PaymentUseCases;
   readonly timeEntries: TimeEntryUseCases;
   readonly productFiles: ProductFileUseCases;
+  readonly backup: BackupUseCases;
   readonly dashboard: DashboardUseCases;
 }

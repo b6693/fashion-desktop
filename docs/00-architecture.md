@@ -232,7 +232,7 @@ ModelCardPage → useModel(id) → useCases.getModel(id) → ModelRepository.get
 | סוג | מיקום | מנוהל ע"י |
 |---|---|---|
 | מסד נתונים | `%APPDATA%\com.middatova.app\data\app.db` | קבוע |
-| הגדרות מכשיר: `workspaceRoot`, `backupDir` | `%APPDATA%\com.middatova.app\device-settings.json` (פקודות `device_settings_read` / `device_settings_write`) | `AppSettingsService` |
+| הגדרות מכשיר: `workspaceRoot`, `backupDir`, `setupCompleted`, `pendingRestore` | `%APPDATA%\com.middatova.app\device-settings.json` (פקודות `device_settings_read` / `device_settings_write`) | `AppSettingsService` |
 | הגדרות תוכנה ניידות (תצוגה, גיבוי אוטומטי) | טבלת `application_settings` | `AppSettingsService` |
 | קובצי עבודה | `<workspaceRoot>` | `FileService` |
 | גיבויים | `<backupDir>` | `BackupService` |
@@ -244,17 +244,18 @@ ModelCardPage → useModel(id) → useCases.getModel(id) → ModelRepository.get
 
 מדיניות: D-08. ממשקים: `BackupService`, `RestoreService`. מימוש: פקודות Rust (§6).
 
-**קובץ גיבוי** – `backup-YYYYMMDD-HHMMSS.zip`:
+**גיבוי** – תיקייה `MiddaTova-YYYY-MM-DD_HHMMSS` (שעה מקומית) בתוך תיקיית הגיבויים (עודכן בשלב 9 – תיקייה במקום zip, בלי חבילות):
 
 ```
-manifest.json   appVersion, schemaVersion, createdAt (UTC), kind, includesFiles, sha256 לכל קובץ, ספירת רשומות
-app.db          עותק עקבי (Online Backup API)
-files/          (אופציונלי, D-08) עותק תיקיית העבודה לפי storageKey
+manifest.json   format, folderName, appVersion, schemaVersion, createdAt (UTC), kind, sizeBytes, sha256
+app.db          עותק עקבי של המסד החי (VACUUM INTO – כולל WAL), עבר PRAGMA integrity_check
 ```
+
+קובצי העבודה אינם נכללים (D-08). SHA-256 ממומש בצד Rust (`src-tauri/src/backup.rs`). גיבוי לפני migration – `%APPDATA%\com.middatova.app\backups` (ללא תלות בכונן החיצוני).
 
 **סוגים:** ידני; אוטומטי (D-08); לפני migration; לפני שחזור.
 
-**שחזור:** בחירת קובץ → אימות (manifest, checksum, integrity, `schemaVersion` ≤ מוכר) → סיכום ואישור → גיבוי בטיחות → סגירת חיבור והחלפת `app.db` → פתיחה והרצת migrations → שחזור קבצים (אם נכללו) ללא דריסה בלי אישור → רישום ב-`backup_history` של המסד המשוחזר → הפעלה מחדש. כישלון לפני ההחלפה – המסד הנוכחי לא נפגע; כישלון בהחלפה – החזרה מגיבוי הבטיחות.
+**שחזור:** בחירת תיקיית גיבוי → אימות (manifest, checksum, integrity, `schemaVersion` ≤ מוכר) → סיכום ואישור → גיבוי בטיחות (`pre_restore`) → סגירת חיבור והחלפת `app.db` (העתקה לצד המסד ואז החלפה) → רישום "שחזור ממתין" בהגדרות המכשיר → הפעלה מחדש: migrations, ואז רישום השחזור ב-`backup_history` של המסד המשוחזר. כישלון לפני ההחלפה – המסד הנוכחי לא נפגע; כישלון בהחלפה – החזרה מגיבוי הבטיחות.
 
 נתיבי קבצים יחסיים (`storageKey`) + הגדרות מכשיר מחוץ למסד ⇒ שחזור במחשב אחר דורש רק בחירת תיקיית עבודה.
 

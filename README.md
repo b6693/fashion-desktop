@@ -20,7 +20,8 @@
 
 **שלבים 0–8 הושלמו.** תשתית (Tauri 2 + React + TypeScript + SQLite, גשר Rust – D-40); לקוחות, עונות, דגמים ורשימות ערכים; מידות, סטים, מידות לדגם ומידת בסיס; פרמטרים, ספריית פרמטרים, ערכי בסיס וחוקי דירוג; מנוע הדירוג וטבלת העבודה (חישוב, איפוס, עריכה ידנית); גרסאות קפואות, סימוני תיקון אפור / צהוב וייצוא גרסה ל-PDF ול-Excel; ספריית דגמי אב (שמירת דגם כדגם אב, גרסאות במשפחה), יצירת דגם מדגם אב, שכפול דגם וגלריית דגמים; ייבוא טבלת בסיס מ-Excel לדגם או לדגם אב; תיקיית עבודה, תיקיית דגם, קבצים, פתיחת Illustrator ותמונת שער.
 שלב 8: תשלומים (מסך, לשונית בדגם, ספירות וסכומים ב-Dashboard); דיווחי זמן (טיימר יחיד, לשונית בדגם, Dashboard); תיקי מוצר (מסך, כרטיס תיק, לשונית בדגם, תיקייה וקבצים מקושרים).
-השלב הבא: שלב 9 – גיבוי, שחזור, מתקין ובדיקות מסירה (`docs/05-implementation-plan.md`).
+שלב 9א: גיבוי ושחזור (ידני, אוטומטי בסגירה, לפני עדכון מבנה המסד), אשף הפעלה ראשונה.
+השלב הבא: שלב 9ב – מתקין ובדיקות מסירה (`docs/05-implementation-plan.md`).
 
 ## דרישות פיתוח
 
@@ -42,7 +43,7 @@ cargo test --manifest-path src-tauri/Cargo.toml    בדיקות גשר ה-SQLite
 npm run tauri build -- --no-bundle                 בניית release ללא מתקין
 ```
 
-מסד הנתונים: `%APPDATA%\com.middatova.app\data\app.db`. הגדרות המחשב (תיקיית עבודה): `%APPDATA%\com.middatova.app\device-settings.json`. לוגים: `%LOCALAPPDATA%\com.middatova.app\logs`.
+מסד הנתונים: `%APPDATA%\com.middatova.app\data\app.db`. הגדרות המחשב (תיקיית עבודה, תיקיית גיבויים): `%APPDATA%\com.middatova.app\device-settings.json`. גיבויים לפני עדכון מבנה המסד: `%APPDATA%\com.middatova.app\backups`. לוגים: `%LOCALAPPDATA%\com.middatova.app\logs`.
 
 ## טכנולוגיות
 

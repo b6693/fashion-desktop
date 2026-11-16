@@ -6,7 +6,7 @@ import { mapSqliteError } from './errors';
 
 // Schema version lives in PRAGMA user_version (.claude/rules/database.md).
 // Each migration runs in its own transaction; a failure rolls back and stops the app.
-// Automatic backup before migrating an existing database is added with BackupService in stage 9.
+// Before migrating an existing database, `beforeMigrate` makes a backup (stage 9, BR-17); a failed backup stops the start.
 
 export interface MigrationOutcome {
   readonly fromVersion: number;
@@ -32,6 +32,7 @@ export const runMigrations = async (
   executor: SqlExecutor,
   migrations: readonly Migration[],
   logger: Logger,
+  beforeMigrate?: (fromVersion: number, toVersion: number) => Promise<void>,
 ): Promise<MigrationOutcome> => {
   assertMigrationList(migrations);
   const latest = migrations.length;
@@ -45,6 +46,8 @@ export const runMigrations = async (
       }),
     );
   }
+
+  if (beforeMigrate && fromVersion > 0 && fromVersion < latest) await beforeMigrate(fromVersion, latest);
 
   for (const migration of migrations.slice(fromVersion)) {
     logger.info('migration starting', { version: migration.version, name: migration.name });

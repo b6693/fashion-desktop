@@ -24,3 +24,4 @@ export * from './files/FileReference';
 export * from './payments/Payment';
 export * from './timeEntries/TimeEntry';
 export * from './productFiles/ProductFile';
+export * from './backup/Backup';

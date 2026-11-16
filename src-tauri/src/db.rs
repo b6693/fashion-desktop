@@ -4,7 +4,7 @@
 //! same connection. No business SQL lives here: statements, PRAGMAs and migrations come from
 //! `src/infrastructure/local/sqlite`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::types::{Value, ValueRef};
@@ -47,6 +47,7 @@ pub type Row = Map<String, Json>;
 
 pub struct Database {
     connection: Mutex<Connection>,
+    path: PathBuf,
 }
 
 impl Database {
@@ -55,7 +56,7 @@ impl Database {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        Ok(Self { connection: Mutex::new(Connection::open(path)?) })
+        Ok(Self { connection: Mutex::new(Connection::open(path)?), path: path.to_path_buf() })
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, Connection>, DbError> {
@@ -85,6 +86,33 @@ impl Database {
             result.push(object);
         }
         Ok(result)
+    }
+
+    /// Stage 9 (docs/00-architecture.md §11): a consistent copy of the live database, WAL included.
+    pub fn copy_into(&self, target: &Path) -> Result<(), DbError> {
+        let target = target.to_string_lossy().into_owned();
+        self.lock()?.execute("VACUUM INTO ?1", [target])?;
+        Ok(())
+    }
+
+    /// Stage 9 restore: closes the connection, puts `source` in place of the database file and reopens it.
+    /// The file is copied next to the database first, so a failed copy leaves the current database as it was.
+    pub fn replace_from(&self, source: &Path) -> Result<(), DbError> {
+        let mut guard = self.lock()?;
+        let staged = self.path.with_extension("db.restoring");
+        std::fs::copy(source, &staged)?;
+        let old = std::mem::replace(&mut *guard, Connection::open_in_memory()?);
+        old.close().map_err(|(_, e)| DbError::Sqlite(e))?;
+        for suffix in ["db-wal", "db-shm"] {
+            let side = self.path.with_extension(suffix);
+            if side.exists() {
+                std::fs::remove_file(side)?;
+            }
+        }
+        let replaced = std::fs::rename(&staged, &self.path);
+        *guard = Connection::open(&self.path)?;
+        replaced?;
+        Ok(())
     }
 
     /// Several statements without parameters – used for migration files.

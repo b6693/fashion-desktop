@@ -6,6 +6,7 @@ import type { FileReferenceRepository } from './repositories/FileReferenceReposi
 import type { PaymentRepository } from './repositories/PaymentRepository';
 import type { TimeEntryRepository } from './repositories/TimeEntryRepository';
 import type { ProductFileRepository } from './repositories/ProductFileRepository';
+import type { BackupHistoryRepository } from './repositories/BackupHistoryRepository';
 import type { MasterModelRepository } from './repositories/MasterModelRepository';
 import type { ModelRepository } from './repositories/ModelRepository';
 import type { ParameterDictionaryRepository, ParameterRepository } from './repositories/ParameterRepository';
@@ -35,6 +36,7 @@ export interface Repositories {
   readonly payments: PaymentRepository;
   readonly timeEntries: TimeEntryRepository;
   readonly productFiles: ProductFileRepository;
+  readonly backupHistory: BackupHistoryRepository;
 }
 
 export interface UnitOfWork {

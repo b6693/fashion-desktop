@@ -11,6 +11,12 @@ pub struct DeviceSettings {
     pub workspace_root: Option<String>,
     #[serde(default)]
     pub backup_dir: Option<String>,
+    /// The first-run wizard was completed or skipped (stage 9).
+    #[serde(default)]
+    pub setup_completed: bool,
+    /// A restore whose history row is written into the restored database at the next start (stage 9).
+    #[serde(default)]
+    pub pending_restore: Option<serde_json::Value>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -58,7 +64,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("sub").join("device-settings.json");
         assert_eq!(read(&path).unwrap(), DeviceSettings::default());
-        let settings = DeviceSettings { workspace_root: Some("D:\\עבודה".into()), backup_dir: None };
+        let settings = DeviceSettings { workspace_root: Some("D:\\עבודה".into()), backup_dir: None, setup_completed: true, pending_restore: None };
         write(&path, &settings).unwrap();
         assert_eq!(read(&path).unwrap(), settings);
         let text = std::fs::read_to_string(&path).unwrap();

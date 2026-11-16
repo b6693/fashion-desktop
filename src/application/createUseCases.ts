@@ -6,6 +6,8 @@ import type { AppSettingsService } from '../ports/services/AppSettingsService';
 import type { DialogService } from '../ports/services/DialogService';
 import type { ExternalApplicationService } from '../ports/services/ExternalApplicationService';
 import type { FileService } from '../ports/services/FileService';
+import type { BackupService } from '../ports/services/BackupService';
+import type { RestoreService } from '../ports/services/RestoreService';
 import type { DatabaseDiagnostics } from '../ports/services/DatabaseDiagnostics';
 import type { IdGenerator } from '../ports/services/IdGenerator';
 import type { Logger } from '../ports/services/Logger';
@@ -16,6 +18,7 @@ import { makeFileUseCases } from './files/fileUseCases';
 import { makePaymentUseCases } from './payments/paymentUseCases';
 import { makeTimeEntryUseCases } from './timeEntries/timeEntryUseCases';
 import { makeProductFileUseCases } from './productFiles/productFileUseCases';
+import { makeBackupUseCases } from './backup/backupUseCases';
 import { makeBaseTableImportUseCases } from './import/baseTableImportUseCases';
 import { makeSettingsUseCases } from './settings/settingsUseCases';
 import { makeLookupUseCases } from './lookups/lookupUseCases';
@@ -50,6 +53,9 @@ export interface UseCaseDeps {
   readonly dialogService?: DialogService;
   readonly externalApps?: ExternalApplicationService;
   readonly appSettings?: AppSettingsService;
+  /** Stage 9 (D-08): absent where the runtime cannot back up or restore (capabilities). */
+  readonly backupService?: BackupService;
+  readonly restoreService?: RestoreService;
 }
 
 export const createUseCases = (deps: UseCaseDeps): UseCases => ({
@@ -78,5 +84,6 @@ export const createUseCases = (deps: UseCaseDeps): UseCases => ({
   payments: makePaymentUseCases(deps),
   timeEntries: makeTimeEntryUseCases(deps),
   productFiles: makeProductFileUseCases(deps),
+  backup: makeBackupUseCases(deps),
   dashboard: makeDashboardUseCases(deps),
 });

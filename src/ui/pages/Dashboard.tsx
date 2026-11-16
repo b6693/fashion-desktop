@@ -8,6 +8,7 @@ import { useUseCases } from '../ServicesProvider';
 import type { CurrencyTotal } from '../../domain/payments/Payment';
 import { formatMoney } from '../features/labels';
 import { DashboardWork } from '../features/timeEntries/DashboardWork';
+import { BackupNotice } from '../features/backup/BackupNotice';
 
 const t = he.dashboard;
 
@@ -35,6 +36,7 @@ export const DashboardPage = () => {
   return (
     <section>
       <h1>{he.nav.dashboard}</h1>
+      <BackupNotice />
       <div className="toolbar">
         <Link className="button" to={routes.clients({ new: '1' })}>
           {t.newClient}

@@ -4,7 +4,6 @@ import { AppLayout } from './layout/AppLayout';
 import { AboutPage } from './pages/About';
 import { ClientCardPage } from './pages/ClientCard';
 import { ClientsPage } from './pages/Clients';
-import { ComingSoonPage } from './pages/ComingSoon';
 import { DashboardPage } from './pages/Dashboard';
 import { HealthCheckPage } from './pages/HealthCheck';
 import { ImportBaseTablePage } from './pages/ImportBaseTable';
@@ -14,6 +13,8 @@ import { MasterModelsPage } from './pages/MasterModels';
 import { ModelGalleryPage } from './pages/ModelGallery';
 import { ModelsPage } from './pages/Models';
 import { PaymentsPage } from './pages/Payments';
+import { BackupPage } from './pages/Backup';
+import { WelcomePage } from './pages/Welcome';
 import { ProductFileCardPage } from './pages/ProductFileCard';
 import { ProductFilesPage } from './pages/ProductFiles';
 import { NewModelPage } from './pages/NewModel';
@@ -49,6 +50,7 @@ export const routes = {
   payments: (query: { clientId?: string; seasonId?: string; modelId?: string } = {}) => withQuery('/payments', query),
   settings: () => '/settings',
   backup: () => '/backup',
+  welcome: () => '/welcome',
   healthCheck: () => '/system/health',
   about: () => '/system/about',
 } as const;
@@ -95,7 +97,8 @@ export const appRoutes: RouteObject[] = [
       { path: '/product-files/:productFileId', element: <ProductFileCardPage /> },
       { path: '/master-models/:masterModelId', element: <MasterModelCardPage /> },
       // Not built yet – later stages.
-      { path: routes.backup(), element: <ComingSoonPage title={he.nav.backup} /> },
+      { path: routes.backup(), element: <BackupPage /> },
+      { path: routes.welcome(), element: <WelcomePage /> },
       { path: routes.healthCheck(), element: <HealthCheckPage /> },
       { path: routes.about(), element: <AboutPage /> },
       { path: '*', element: <DashboardPage /> },

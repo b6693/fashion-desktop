@@ -21,6 +21,8 @@ import type { TimeEntry } from '../../domain/timeEntries/TimeEntry';
 import type { TimeEntryRepository } from '../../ports/repositories/TimeEntryRepository';
 import type { ProductFile, ProductFileFile, ProductFileModel } from '../../domain/productFiles/ProductFile';
 import type { ProductFileListFilter, ProductFileRepository, ProductFileSummary } from '../../ports/repositories/ProductFileRepository';
+import type { BackupRecord } from '../../domain/backup/Backup';
+import type { BackupHistoryRepository } from '../../ports/repositories/BackupHistoryRepository';
 import { sameSize, type Size, type SizeType } from '../../domain/sizes/Size';
 import type { SizeSet, SizeSetItem } from '../../domain/sizes/SizeSet';
 import type { ApplicationSetting, ApplicationSettingsRepository } from '../../ports/repositories/ApplicationSettingsRepository';
@@ -82,6 +84,7 @@ export interface Tables {
   productFiles: Map<string, ProductFile>;
   productFileModels: Map<string, ProductFileModel>;
   productFileFiles: Map<string, ProductFileFile>;
+  backupHistory: BackupRecord[];
 }
 
 export const emptyTables = (): Tables => ({
@@ -114,6 +117,7 @@ export const emptyTables = (): Tables => ({
   productFiles: new Map(),
   productFileModels: new Map(),
   productFileFiles: new Map(),
+  backupHistory: [],
 });
 
 /** ON DELETE CASCADE of working table cells. */
@@ -878,6 +882,22 @@ class ProductFileRepo implements ProductFileRepository {
   }
 }
 
+class BackupHistoryRepo implements BackupHistoryRepository {
+  constructor(private readonly t: Tables) {}
+  private newestFirst() {
+    return [...this.t.backupHistory].map((r, i) => ({ r, i })).sort((a, b) => b.r.startedAt.localeCompare(a.r.startedAt) || b.i - a.i).map(({ r }) => r);
+  }
+  async insert(record: BackupRecord) {
+    this.t.backupHistory.push(record);
+  }
+  async list(limit: number) {
+    return this.newestFirst().slice(0, limit);
+  }
+  async lastSuccessfulBackup() {
+    return this.newestFirst().find((r) => r.operation === 'backup' && r.status === 'success' && (r.kind === 'manual' || r.kind === 'automatic')) ?? null;
+  }
+}
+
 export const createInMemoryRepositories = (t: Tables): Repositories => ({
   applicationSettings: new SettingsRepo(t),
   clients: new ClientRepo(t),
@@ -898,6 +918,7 @@ export const createInMemoryRepositories = (t: Tables): Repositories => ({
   payments: new PaymentRepo(t),
   timeEntries: new TimeEntryRepo(t),
   productFiles: new ProductFileRepo(t),
+  backupHistory: new BackupHistoryRepo(t),
 });
 
 /** Transactional in-memory UnitOfWork: work runs on a copy that replaces the tables only on success. */
@@ -929,6 +950,11 @@ export class FakeClock implements Clock {
   /** The date part of the fake time. */
   today(): IsoDate {
     return this.current.slice(0, 10) as IsoDate;
+  }
+
+  /** 2026-11-16T08:15:30.000Z → 2026-11-16_081530 (the fake treats UTC as local). */
+  localStamp(): string {
+    return `${this.current.slice(0, 10)}_${this.current.slice(11, 19).replace(/:/g, '')}`;
   }
 
   set(value: string): void {

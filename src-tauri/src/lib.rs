@@ -1,11 +1,13 @@
 //! Tauri host: window, plugins and infrastructure commands only. No business logic (CLAUDE.md).
 
+mod backup;
 mod db;
 mod device_settings;
 mod export;
 mod import;
 mod workspace;
 
+use backup::{BackupError, Manifest};
 use db::{Database, DbError, ExecuteResult, Row};
 use export::ExportError;
 use device_settings::{DeviceSettings, SettingsError};
@@ -108,6 +110,47 @@ fn open_url(app: AppHandle, url: String) -> Result<(), WorkspaceError> {
         .map_err(|e| WorkspaceError::Io(std::io::Error::other(e.to_string())))
 }
 
+// Stage 9 – backup and restore (D-08, docs/00-architecture.md §11). Folder names and times come from TypeScript.
+
+#[tauri::command(async)]
+fn backup_create(
+    db: State<'_, Database>,
+    dir: String,
+    folder_name: String,
+    kind: String,
+    app_version: String,
+    created_at: String,
+    create_dir: bool,
+) -> Result<Manifest, BackupError> {
+    let dir = std::path::PathBuf::from(dir);
+    // Only the program's own backup folder is created; a missing external folder stays an error (D-08).
+    if create_dir {
+        std::fs::create_dir_all(&dir)?;
+    }
+    backup::create(&db, &dir, &folder_name, &kind, &app_version, &created_at)
+}
+
+#[tauri::command(async)]
+fn backup_verify(path: String, supported_schema: i64) -> Result<Manifest, BackupError> {
+    backup::verify(&backup::folder_of(&path), supported_schema)
+}
+
+#[tauri::command(async)]
+fn backup_restore(db: State<'_, Database>, path: String, supported_schema: i64) -> Result<Manifest, BackupError> {
+    backup::restore(&db, &backup::folder_of(&path), supported_schema)
+}
+
+#[tauri::command(async)]
+fn backup_prune(dir: String, keep: usize) -> Result<Vec<String>, BackupError> {
+    backup::prune(std::path::Path::new(&dir), keep)
+}
+
+/// Whether the backup folder is there now (an external drive may be unplugged – D-08).
+#[tauri::command(async)]
+fn backup_dir_available(dir: String) -> bool {
+    std::path::Path::new(&dir).is_dir()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -144,7 +187,12 @@ pub fn run() {
             workspace_copy_file,
             workspace_read_image,
             workspace_open,
-            open_url
+            open_url,
+            backup_create,
+            backup_verify,
+            backup_restore,
+            backup_prune,
+            backup_dir_available
         ])
         .run(tauri::generate_context!())
         .expect("error while running the application");

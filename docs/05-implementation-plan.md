@@ -193,7 +193,9 @@ src/ui/features/<x>/, src/ui/pages/
 
 **מטרה:** גיבוי ושחזור מלאים, מתקין Windows, הרצת כל תרחישי הקבלה.
 
-**קבצים צפויים:** `0012_backup_history.sql` (המספור זז – שלב 8 הוסיף 0009–0011); `src/application/backup/` (use cases); `src/infrastructure/local/tauri/{TauriBackupService,TauriRestoreService}.ts`; פקודות Rust `create_backup`, `verify_backup`, `restore_backup`; מסך גיבוי ושחזור; גיבוי לפני migration; אשף הפעלה ראשונה – "שחזר מגיבוי"; הגדרות bundler; מסמך התקנה.
+**חלוקה (2026-11-16):** 9א – גיבוי, שחזור, גיבוי לפני migration, אשף הפעלה ראשונה; 9ב – מתקין (NSIS, ללא חתימה – D-13), מסמך התקנה, מעבר על תרחישי הקבלה ורשימת בדיקה ידנית. החלטות (הוכרעו): D-08, D-10, D-13. חבילות: אין (SHA-256 בקוד שלנו; גיבוי ב-`VACUUM INTO`).
+
+**קבצים צפויים:** `0012_backup_history.sql` (המספור זז – שלב 8 הוסיף 0009–0011); `src-tauri/src/backup.rs`; `src/application/backup/` (use cases); `src/infrastructure/local/tauri/{TauriBackupService,TauriRestoreService}.ts`; פקודות Rust `create_backup`, `verify_backup`, `restore_backup`; מסך גיבוי ושחזור; גיבוי לפני migration; אשף הפעלה ראשונה – "שחזר מגיבוי"; הגדרות bundler; מסמך התקנה.
 
 **תלויות:** כל השלבים. החלטות: D-08 (חוסמת), D-13, D-10.
 

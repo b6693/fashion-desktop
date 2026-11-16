@@ -1136,3 +1136,13 @@ img.gallery-cover {
   gap: 0.5rem;
   align-items: flex-end;
 }
+
+/* Stage 9 – backup warning (D-08) and the first-run wizard. */
+
+.notice--warning {
+  border-inline-start: 4px solid var(--color-fail-text);
+}
+
+.welcome .panel {
+  margin-block-end: 1rem;
+}

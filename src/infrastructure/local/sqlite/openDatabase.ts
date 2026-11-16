@@ -20,6 +20,7 @@ import { SqliteFileReferenceRepository } from './repositories/SqliteFileReferenc
 import { SqlitePaymentRepository } from './repositories/SqlitePaymentRepository';
 import { SqliteTimeEntryRepository } from './repositories/SqliteTimeEntryRepository';
 import { SqliteProductFileRepository } from './repositories/SqliteProductFileRepository';
+import { SqliteBackupHistoryRepository } from './repositories/SqliteBackupHistoryRepository';
 import { SqliteWorkingTableRepository } from './repositories/SqliteWorkingTableRepository';
 import { SqliteModelSizeRepository, SqliteSizeRepository, SqliteSizeSetRepository } from './repositories/SqliteSizeRepository';
 import { configureConnection } from './connection';
@@ -50,6 +51,7 @@ export const createRepositories = (executor: SqlExecutor): Repositories => ({
   payments: new SqlitePaymentRepository(executor),
   timeEntries: new SqliteTimeEntryRepository(executor),
   productFiles: new SqliteProductFileRepository(executor),
+  backupHistory: new SqliteBackupHistoryRepository(executor),
 });
 
 export interface OpenedDatabase {
@@ -60,7 +62,13 @@ export interface OpenedDatabase {
 
 export const openDatabase = async (
   rawExecutor: SqlExecutor,
-  options: { readonly databaseLocation: string; readonly logger: Logger; readonly migrations?: readonly Migration[] },
+  options: {
+    readonly databaseLocation: string;
+    readonly logger: Logger;
+    readonly migrations?: readonly Migration[];
+    /** Stage 9: a backup of an existing database before it is migrated. */
+    readonly beforeMigrate?: (fromVersion: number, toVersion: number) => Promise<void>;
+  },
 ): Promise<OpenedDatabase> => {
   const executor = withErrorMapping(rawExecutor);
   const queue = new SerialQueue();
@@ -68,7 +76,7 @@ export const openDatabase = async (
 
   const migration = await queue.exclusive(async () => {
     await configureConnection(executor);
-    return runMigrations(executor, migrations, options.logger);
+    return runMigrations(executor, migrations, options.logger, options.beforeMigrate);
   });
 
   return {

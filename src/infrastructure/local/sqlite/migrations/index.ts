@@ -9,6 +9,7 @@ import fileReferences from './0008_file_references.sql?raw';
 import payments from './0009_payments.sql?raw';
 import timeEntries from './0010_time_entries.sql?raw';
 import productFiles from './0011_product_files.sql?raw';
+import backupHistory from './0012_backup_history.sql?raw';
 
 export interface Migration {
   readonly version: number;
@@ -29,6 +30,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 9, name: '0009_payments', sql: payments },
   { version: 10, name: '0010_time_entries', sql: timeEntries },
   { version: 11, name: '0011_product_files', sql: productFiles },
+  { version: 12, name: '0012_backup_history', sql: backupHistory },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

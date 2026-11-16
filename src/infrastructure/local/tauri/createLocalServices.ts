@@ -1,6 +1,7 @@
 import { getName, getVersion } from '@tauri-apps/api/app';
 import { isTauri } from '@tauri-apps/api/core';
 import { appDataDir, join } from '@tauri-apps/api/path';
+import { backupFolderName } from '../../../domain/backup/Backup';
 import { AppErrorException, appError } from '../../../shared/AppError';
 import type { AppServices } from '../../../application/AppServices';
 import { createUseCases } from '../../../application/createUseCases';
@@ -10,6 +11,10 @@ import { SystemClock } from './SystemClock';
 import { TauriLogger } from './TauriLogger';
 import { TauriExportService } from './TauriExportService';
 import { TauriAppSettingsService } from './TauriAppSettingsService';
+import { TauriBackupService } from './TauriBackupService';
+import { TauriRestoreService } from './TauriRestoreService';
+import { registerExitBackup } from './exitBackup';
+import { LATEST_SCHEMA_VERSION } from '../sqlite/migrations';
 import { TauriDialogService } from './TauriDialogService';
 import { TauriExternalApplicationService } from './TauriExternalApplicationService';
 import { TauriFileService } from './TauriFileService';
@@ -33,15 +38,23 @@ export const createLocalServices = async (): Promise<AppServices> => {
   const databaseLocation = await join(await appDataDir(), 'data', 'app.db');
 
   try {
-    const { uow, diagnostics, migration } = await openDatabase(new TauriSqlExecutor(), { databaseLocation, logger });
     const appInfo = { name: await getName(), version: await getVersion() };
+    const appSettings = new TauriAppSettingsService();
+    const clock = new SystemClock();
+    const backupService = new TauriBackupService(appSettings, await join(await appDataDir(), 'backups'));
+    // BR-17: a backup of the existing database before it is migrated – a failed backup stops the start.
+    const beforeMigrate = async (fromVersion: number, toVersion: number) => {
+      const manifest = await backupService.create('appData', { kind: 'pre_migration', folderName: backupFolderName(clock.localStamp()), createdAt: clock.now(), appVersion: appInfo.version });
+      await backupService.prune('appData', 5).catch(() => undefined);
+      logger.info('backup before migration', { fromVersion, toVersion, folderName: manifest.folderName });
+    };
+    const { uow, diagnostics, migration } = await openDatabase(new TauriSqlExecutor(), { databaseLocation, logger, beforeMigrate });
     logger.info('application started', { version: appInfo.version, schemaVersion: migration.toVersion });
 
-    const appSettings = new TauriAppSettingsService();
     const useCases = createUseCases({
       uow,
       diagnostics,
-      clock: new SystemClock(),
+      clock,
       ids: new CryptoIdGenerator(),
       logger,
       appInfo,
@@ -51,8 +64,12 @@ export const createLocalServices = async (): Promise<AppServices> => {
       fileService: new TauriFileService(appSettings),
       dialogService: new TauriDialogService(),
       externalApps: new TauriExternalApplicationService(appSettings),
+      backupService,
+      restoreService: new TauriRestoreService(LATEST_SCHEMA_VERSION),
     });
     await useCases.system.recordAppLaunch();
+    await useCases.backup.completePendingRestore();
+    await registerExitBackup(() => useCases.backup.onExit());
 
     return { useCases, capabilities: localCapabilities };
   } catch (cause) {
