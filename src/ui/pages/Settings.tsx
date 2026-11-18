@@ -15,9 +15,12 @@ export const SettingsPage = () => {
     <section>
       <h1>{he.settings.title}</h1>
       <WorkspaceSettings />
-      <div className="panels">
+      {/* Sizes and size sets side by side on a wide window, one under the other on a narrow one. */}
+      <div className="settings-grid">
         <SizesManager onChanged={() => setSizesVersion((v) => v + 1)} />
         <SizeSetsManager key={sizesVersion} />
+      </div>
+      <div className="panels">
         <DictionaryManager />
       </div>
       <h2>{he.lookups.title}</h2>

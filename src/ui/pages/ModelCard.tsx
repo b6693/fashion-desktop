@@ -11,6 +11,7 @@ import { PaymentsTab } from '../features/payments/PaymentsTab';
 import { TimeEntriesTab } from '../features/timeEntries/TimeEntriesTab';
 import { ProductFileTab } from '../features/productFiles/ProductFileTab';
 import { TimerButton } from '../features/timeEntries/TimerButton';
+import { useTimer } from '../features/timeEntries/TimerContext';
 import { ModelCover } from '../features/files/ModelCover';
 import { SaveAsMasterDialog } from '../features/masterModels/SaveAsMasterDialog';
 import { ModelGeneralTab } from '../features/models/ModelGeneralTab';
@@ -58,9 +59,10 @@ export const ModelCardPage = () => {
   const [savingAsMaster, setSavingAsMaster] = useState(false);
   // Bumped when the cover changes so the header image reloads.
   const [coverVersion, setCoverVersion] = useState(0);
-  // Bumped when the timer changes in the header or in the time entries tab, so the other one reloads.
-  const [timeVersion, setTimeVersion] = useState(0);
-  const timeChanged = () => setTimeVersion((v) => v + 1);
+  // The timer is shared (top bar, header, ▶ buttons): its version reloads the time entries tab; a change in
+  // the tab (editing or deleting the running entry) reloads the timer.
+  const timer = useTimer();
+  const timeChanged = () => void timer.reload();
   // The open tab lives in the URL (?tab=sizes) so it survives a reload.
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab') as Tab | null;
@@ -98,7 +100,7 @@ export const ModelCardPage = () => {
         </h1>
         <span className="badge badge--status">{modelStatusLabel(model.status)}</span>
         {archived && <span className="badge">{t.archived}</span>}
-        <TimerButton key={'timer-' + timeVersion} modelId={model.id} onChanged={timeChanged} />
+        <TimerButton modelId={model.id} />
       </header>
       {archived && <p className="notice">{t.archivedNotice}</p>}
       <div className="toolbar">
@@ -145,7 +147,7 @@ export const ModelCardPage = () => {
         {tab === 'corrections' && <CorrectionsTab modelId={model.id} />}
         {tab === 'productFile' && <ProductFileTab model={model} />}
         {tab === 'payments' && <PaymentsTab model={model} />}
-        {tab === 'timeEntries' && <TimeEntriesTab key={'entries-' + timeVersion} modelId={model.id} onChanged={timeChanged} />}
+        {tab === 'timeEntries' && <TimeEntriesTab key={`entries-${timer.version}`} modelId={model.id} onChanged={timeChanged} />}
       </div>
 
       {savingAsMaster && (

@@ -8,6 +8,7 @@ import { useUseCases } from '../ServicesProvider';
 import type { CurrencyTotal } from '../../domain/payments/Payment';
 import { formatMoney } from '../features/labels';
 import { DashboardWork } from '../features/timeEntries/DashboardWork';
+import { useTimer } from '../features/timeEntries/TimerContext';
 import { BackupNotice } from '../features/backup/BackupNotice';
 
 const t = he.dashboard;
@@ -30,7 +31,13 @@ const Money = ({ totals }: { totals: readonly CurrencyTotal[] }) => {
 /** Dashboard (docs/02-ui-spec.md §1): clients, open models, and outstanding / overdue charges (D-22). */
 export const DashboardPage = () => {
   const useCases = useUseCases();
-  const load = useCallback(() => useCases.dashboard.getSummary(), [useCases]);
+  // Reloads after every start / stop of the shared timer (top bar, ▶, model header, here).
+  const timer = useTimer();
+  const timerVersion = timer.version;
+  const load = useCallback(() => {
+    void timerVersion; // a new timer version is a new load, so the summary is read again
+    return useCases.dashboard.getSummary();
+  }, [useCases, timerVersion]);
   const { state, reload } = useAsyncResult(load);
 
   return (
@@ -71,7 +78,7 @@ export const DashboardPage = () => {
               <span className="stat-label">{t.overduePayments}</span>
             </Link>
           </div>
-          <DashboardWork summary={state.value} onStopped={() => void reload()} />
+          <DashboardWork summary={state.value} />
           {state.value.activeClientCount === 0 && <EmptyView message={t.noClients} />}
           {state.value.activeClientCount > 0 && state.value.openModelCount === 0 && <EmptyView message={t.noModels} />}
         </>

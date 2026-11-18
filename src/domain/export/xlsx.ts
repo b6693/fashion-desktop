@@ -2,7 +2,7 @@ import { EXPORT_COLORS, type ExportTable } from './exportTable';
 import { zip } from './zip';
 
 // D-11: the version table as a minimal .xlsx (Office Open XML) – one sheet, left to right like the
-// factory sheet, thin borders, an orange header row and letter column, grey / yellow correction cells.
+// factory sheet, thin borders, a gold header row and letter column, grey / yellow rows (a marked row across its values).
 
 const escapeXml = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -69,9 +69,11 @@ const sheetXml = (table: ExportTable): string => {
     const n = r + 2;
     const cells = row.cells.map((cell, i) => {
       const ref = `${columnName(i + 1)}${n}`;
-      if (cell === null) return `<c r="${ref}" s="${STYLE.value}"/>`;
-      return `<c r="${ref}" s="${cell.correctionType ? STYLE[cell.correctionType] : STYLE.value}"><v>${cell.value}</v></c>`;
+      const style = row.mark ? STYLE[row.mark] : STYLE.value;
+      if (cell === null) return `<c r="${ref}" s="${style}"/>`;
+      return `<c r="${ref}" s="${style}"><v>${cell.value}</v></c>`;
     });
+    // A marked row is coloured across its values; the letter cell keeps the header colour.
     return `<row r="${n}">${textCell(`A${n}`, row.letter, STYLE.header)}${cells.join('')}</row>`;
   });
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

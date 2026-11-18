@@ -42,7 +42,7 @@ export const SizesManager = ({ onChanged }: { onChanged?: () => void }) => {
   const sizes = state.status === 'success' ? state.value : [];
 
   return (
-    <section className="panel panel--wide" aria-label={t.title}>
+    <section className="panel" aria-label={t.title}>
       <div className="panel-header">
         <h3>{t.title}</h3>
         <button type="button" className="button button--small" onClick={() => setEditing('new')}>
@@ -54,13 +54,13 @@ export const SizesManager = ({ onChanged }: { onChanged?: () => void }) => {
       {state.status === 'error' && <ErrorView error={state.error} onRetry={reload} />}
       {state.status === 'success' && sizes.length === 0 && <EmptyView message={t.empty} />}
       {sizes.length > 0 && (
-        <table className="table">
+        <div className="table-scroll">
+        <table className="table table--compact table--dense">
           <thead>
             <tr>
               <th>{t.columns.label}</th>
               <th>{t.columns.type}</th>
               <th>{t.columns.usage}</th>
-              <th>{t.columns.status}</th>
               <th>
                 <span className="visually-hidden">{he.app.edit}</span>
               </th>
@@ -73,11 +73,11 @@ export const SizesManager = ({ onChanged }: { onChanged?: () => void }) => {
                   <bdi dir="ltr" className="size-label">
                     {size.label}
                   </bdi>
+                  {!size.isActive && <span className="badge">{t.inactive}</span>}
                 </td>
                 <td>{sizeTypeLabel(size.sizeType)}</td>
-                <td>{size.usageCount > 0 ? fill(t.inUse, { count: size.usageCount }) : t.notInUse}</td>
-                <td>{size.isActive ? t.active : <span className="badge">{t.inactive}</span>}</td>
-                <td className="row-actions">
+                <td>{size.usageCount > 0 ? fill(t.inUse, { count: size.usageCount }) : <span className="muted">{he.app.none}</span>}</td>
+                <td className="row-actions row-actions--nowrap">
                   <button type="button" className="button button--ghost button--small" aria-label={`${t.moveUp}: ${size.label}`} disabled={index === 0 || action.submitting} onClick={() => run(() => useCases.sizes.move(size.id, 'up'), () => t.saved)}>
                     ▲
                   </button>
@@ -98,6 +98,7 @@ export const SizesManager = ({ onChanged }: { onChanged?: () => void }) => {
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {deleting === null && <ActionError error={action.error} />}
       {editing !== null && (

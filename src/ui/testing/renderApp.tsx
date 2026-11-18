@@ -4,6 +4,7 @@ import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import type { UseCases } from '../../application/UseCases';
 import { NO_CAPABILITIES, type RuntimeCapabilities } from '../../ports/RuntimeCapabilities';
+import { ok } from '../../shared/Result';
 import { ServicesProvider } from '../ServicesProvider';
 import { appRoutes } from '../routes';
 
@@ -38,7 +39,8 @@ export const mockUseCases = (overrides: UseCaseOverrides = {}): UseCases => ({
   files: group('files', overrides.files),
   settings: group('settings', overrides.settings),
   payments: group('payments', overrides.payments),
-  timeEntries: group('timeEntries', overrides.timeEntries),
+  // The top bar reads the timer on every screen: no timer unless a test says otherwise.
+  timeEntries: group('timeEntries', { active: vi.fn(async () => ok(null)), ...overrides.timeEntries }),
   productFiles: group('productFiles', overrides.productFiles),
   backup: group('backup', overrides.backup),
   dashboard: group('dashboard', overrides.dashboard),

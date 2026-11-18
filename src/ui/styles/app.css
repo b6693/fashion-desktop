@@ -95,11 +95,17 @@ h2 {
   opacity: 0.75;
 }
 
-.app-main {
+.app-column {
   flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-main {
   padding-block: 1.5rem;
   padding-inline: 2rem;
-  max-inline-size: 60rem;
+  max-inline-size: 90rem;
 }
 
 .muted {
@@ -1145,4 +1151,139 @@ img.gallery-cover {
 
 .welcome .panel {
   margin-block-end: 1rem;
+}
+
+/* Fixes after stage 9 – top bar with the timer, responsive layout, compact settings tables. */
+
+.app-topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding-block: 0.5rem;
+  padding-inline: 2rem;
+  border-block-end: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.app-menu-button {
+  display: none;
+}
+
+.timer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.timer-bar__running {
+  padding-block: 0.2rem;
+  padding-inline: 0.75rem;
+  border-radius: 999px;
+  background: var(--color-ok-bg);
+  color: var(--color-ok-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.quick-start {
+  margin-inline-end: 0.35rem;
+  padding-inline: 0.4rem;
+}
+
+.quick-start--running {
+  display: inline-block;
+  color: var(--color-ok-text);
+}
+
+.choice-list {
+  max-block-size: 16rem;
+  overflow-y: auto;
+  margin-block: 0.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding-block: 0.2rem;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+  margin-block-end: 1rem;
+}
+
+.table-scroll {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.table--dense {
+  font-size: 0.9rem;
+}
+
+.table--dense th,
+.table--dense td {
+  padding-inline: 0.5rem;
+}
+
+.row-actions--nowrap {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+@media (width <= 60rem) {
+  .app-menu-button {
+    display: inline-flex;
+  }
+
+  .app-sidebar {
+    display: none;
+  }
+
+  .app-shell--menu-open .app-sidebar {
+    display: block;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 10;
+    overflow-y: auto;
+  }
+
+  .app-main,
+  .app-topbar {
+    padding-inline: 1rem;
+  }
+
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* A wide table scrolls inside itself; the page never scrolls sideways. */
+  .table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+@media (width <= 40rem) {
+  .panels {
+    grid-template-columns: 1fr;
+  }
+
+  h1 {
+    font-size: 1.3rem;
+  }
 }

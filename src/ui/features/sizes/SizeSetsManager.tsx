@@ -43,7 +43,7 @@ export const SizeSetsManager = () => {
   const canCreate = sizes.some((s) => s.isActive);
 
   return (
-    <section className="panel panel--wide" aria-label={t.title}>
+    <section className="panel" aria-label={t.title}>
       <div className="panel-header">
         <h3>{t.title}</h3>
         <button type="button" className="button button--small" onClick={() => setEditing('new')} disabled={!canCreate}>
@@ -55,7 +55,8 @@ export const SizeSetsManager = () => {
       {state.status === 'success' && !canCreate && <p className="muted">{t.defineSizesFirst}</p>}
       {state.status === 'success' && sets.length === 0 && <EmptyView message={t.empty} />}
       {sets.length > 0 && (
-        <table className="table">
+        <div className="table-scroll">
+        <table className="table table--compact table--dense">
           <thead>
             <tr>
               <th>{t.columns.name}</th>
@@ -106,6 +107,7 @@ export const SizeSetsManager = () => {
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {deleting === null && <ActionError error={action.error} />}
       {editing !== null && (

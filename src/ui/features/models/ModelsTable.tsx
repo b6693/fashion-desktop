@@ -4,11 +4,13 @@ import { he } from '../../i18n/he';
 import { formatDateTime } from '../../lib/format';
 import { routes } from '../../routes';
 import { modelStatusLabel } from '../labels';
+import { QuickStartButton } from '../timeEntries/TimerBar';
 
 const c = he.models.columns;
 
-/** Model list (docs/02-ui-spec.md §5). Cover image and latest version arrive in stages 5 and 7. */
+/** Model list (docs/02-ui-spec.md §5), with ▶ to start the timer on a model that is not archived (D-21). */
 export const ModelsTable = ({ models, showClient = true }: { models: readonly ModelSummary[]; showClient?: boolean }) => (
+  <div className="table-scroll">
   <table className="table">
     <thead>
       <tr>
@@ -25,6 +27,7 @@ export const ModelsTable = ({ models, showClient = true }: { models: readonly Mo
       {models.map((model) => (
         <tr key={model.id}>
           <td>
+            {model.archivedAt === null && <QuickStartButton modelId={model.id} name={model.name} />}
             <Link to={routes.modelCard(model.id)}>{model.name}</Link>
             {model.archivedAt !== null && <span className="badge">{he.models.archived}</span>}
           </td>
@@ -42,4 +45,5 @@ export const ModelsTable = ({ models, showClient = true }: { models: readonly Mo
       ))}
     </tbody>
   </table>
+  </div>
 );

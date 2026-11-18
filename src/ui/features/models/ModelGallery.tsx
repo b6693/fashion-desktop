@@ -10,6 +10,7 @@ import { routes } from '../../routes';
 import { useUseCases } from '../../ServicesProvider';
 import { modelStatusLabel } from '../labels';
 import { ModelCover } from '../files/ModelCover';
+import { QuickStartButton } from '../timeEntries/TimerBar';
 
 const t = he.gallery;
 
@@ -83,6 +84,7 @@ export const ModelGallery = ({ selectedId, onPick }: { selectedId?: string; onPi
                       <Link className="button button--secondary button--small" to={routes.newModel({ duplicateOf: model.id })}>
                         {t.duplicate}
                       </Link>
+                      {model.archivedAt === null && <QuickStartButton modelId={model.id} name={model.name} />}
                     </>
                   )}
                 </div>

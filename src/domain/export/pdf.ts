@@ -1,4 +1,4 @@
-import { EXPORT_COLORS, type ExportTable } from './exportTable';
+import { EXPORT_COLORS, EXPORT_NOTES, exportMarks, type ExportTable } from './exportTable';
 
 // D-11: the version table as a PDF – pure TypeScript, no packages. The table holds only letters,
 // size labels and numbers, so the standard Helvetica font is enough (no embedded font). A label
@@ -69,28 +69,41 @@ const cell = (x: number, y: number, width: number, text: string, fill: string | 
   return ops.join('\n');
 };
 
-const pageContent = (table: ExportTable, rows: ExportTable['rows'], layout: PdfLayout): string => {
-  const top = layout.pageHeight - MARGIN;
+/** A note line above the table, highlighted in its colour like the factory sheet. */
+const note = (x: number, y: number, text: string, fill: string): string => {
+  const ty = y + (ROW_HEIGHT - FONT_SIZE) / 2 + 2;
+  return `${rgb(fill)} rg ${num(x)} ${num(y + 2)} ${num(textWidth(text) + 8)} ${ROW_HEIGHT - 4} re f
+0 0 0 rg BT /F1 ${FONT_SIZE} Tf ${num(x + 4)} ${num(ty)} Td (${escapePdf(text)}) Tj ET`;
+};
+
+const pageContent = (table: ExportTable, rows: ExportTable['rows'], layout: PdfLayout, notes: readonly (keyof typeof EXPORT_NOTES)[]): string => {
   const ops = ['0.5 w'];
+  let top = layout.pageHeight - MARGIN;
+  notes.forEach((mark) => {
+    top -= ROW_HEIGHT;
+    ops.push(note(MARGIN, top, EXPORT_NOTES[mark], EXPORT_COLORS[mark]));
+  });
+  if (notes.length > 0) top -= ROW_HEIGHT; // a blank line between the notes and the table
   const header = top - ROW_HEIGHT;
   ops.push(cell(MARGIN, header, LETTER_WIDTH, '', EXPORT_COLORS.header));
   table.sizes.forEach((label, i) => ops.push(cell(MARGIN + LETTER_WIDTH + i * layout.cellWidth, header, layout.cellWidth, label, EXPORT_COLORS.header)));
   rows.forEach((row, r) => {
     const y = header - (r + 1) * ROW_HEIGHT;
+    // A marked row is coloured across its values; the letter cell keeps the header colour.
+    const fill = row.mark ? EXPORT_COLORS[row.mark] : null;
     ops.push(cell(MARGIN, y, LETTER_WIDTH, row.letter, EXPORT_COLORS.header));
-    row.cells.forEach((c, i) => {
-      const fill = c?.correctionType ? EXPORT_COLORS[c.correctionType] : null;
-      ops.push(cell(MARGIN + LETTER_WIDTH + i * layout.cellWidth, y, layout.cellWidth, c?.text ?? '', fill));
-    });
+    row.cells.forEach((c, i) => ops.push(cell(MARGIN + LETTER_WIDTH + i * layout.cellWidth, y, layout.cellWidth, c?.text ?? '', fill)));
   });
   return ops.join('\n');
 };
 
 export const writePdf = (table: ExportTable): Uint8Array => {
   const layout = pdfLayout(table.sizes.length);
-  const pages: ExportTable['rows'][] = [];
-  for (let i = 0; i < table.rows.length; i += layout.rowsPerPage) pages.push(table.rows.slice(i, i + layout.rowsPerPage));
-  if (pages.length === 0) pages.push([]);
+  // The notes for the colours used go above the table on the first page (one line each and a blank line).
+  const notes = exportMarks(table);
+  const firstPageRows = layout.rowsPerPage - (notes.length > 0 ? notes.length + 1 : 0);
+  const pages: ExportTable['rows'][] = [table.rows.slice(0, firstPageRows)];
+  for (let i = firstPageRows; i < table.rows.length; i += layout.rowsPerPage) pages.push(table.rows.slice(i, i + layout.rowsPerPage));
 
   // Objects: 1 catalog, 2 page tree, 3 font, then a page and its content stream per page.
   const objects: string[] = [];
@@ -100,7 +113,7 @@ export const writePdf = (table: ExportTable): Uint8Array => {
   objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
   pages.forEach((rows, i) => {
     const pageId = pageIds[i] ?? 0;
-    const content = pageContent(table, rows, layout);
+    const content = pageContent(table, rows, layout, i === 0 ? notes : []);
     objects[pageId] =
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${layout.pageWidth} ${layout.pageHeight}] ` +
       `/Resources << /Font << /F1 3 0 R >> >> /Contents ${pageId + 1} 0 R >>`;
