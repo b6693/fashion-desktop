@@ -163,6 +163,17 @@ describe('pdf (D-11)', () => {
     expect(marked).toContain('/Count 2');
   });
 
+  it('the table sits at the bottom of the page, the notes right above it', () => {
+    const one = text(writePdf({ sizes: ['6'], rows: [{ letter: 'A', mark: null, cells: [{ value: 1, text: '1', correctionType: null }] }] }));
+    // bottom margin 36, row height 18: the row at y 36, the header at y 54
+    expect(one).toContain('1 0.85 0.4 rg 36 36 40 18 re f');
+    expect(one).toContain('1 0.85 0.4 rg 36 54 40 18 re f');
+    const marked = text(writePdf({ sizes: ['6'], rows: [{ letter: 'A', mark: 'professional_change', cells: [{ value: 1, text: '1', correctionType: 'professional_change' }] }] }));
+    // row 36, header 54, blank line 72, note 90 (its highlight starts 2 points up)
+    expect(marked).toContain('1 0.95 0.67 rg 36 92 ');
+    expect(marked).toContain('1 0.85 0.4 rg 36 54 40 18 re f');
+  });
+
   it('text outside ASCII is reported instead of written', () => {
     expect(unsupportedPdfText({ sizes: ['8', 'גדול'], rows: [] })).toBe('גדול');
     expect(unsupportedPdfText(buildExportTable(values, BASE, 'production'))).toBeNull();

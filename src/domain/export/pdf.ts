@@ -78,7 +78,10 @@ const note = (x: number, y: number, text: string, fill: string): string => {
 
 const pageContent = (table: ExportTable, rows: ExportTable['rows'], layout: PdfLayout, notes: readonly (keyof typeof EXPORT_NOTES)[]): string => {
   const ops = ['0.5 w'];
-  let top = layout.pageHeight - MARGIN;
+  // The table sits at the bottom of the page (2026-11-18): the notes, a blank line, the header and the rows
+  // are stacked up from the bottom margin, so the room above stays empty.
+  const lines = (notes.length > 0 ? notes.length + 1 : 0) + 1 + rows.length;
+  let top = MARGIN + lines * ROW_HEIGHT;
   notes.forEach((mark) => {
     top -= ROW_HEIGHT;
     ops.push(note(MARGIN, top, EXPORT_NOTES[mark], EXPORT_COLORS[mark]));
@@ -99,7 +102,7 @@ const pageContent = (table: ExportTable, rows: ExportTable['rows'], layout: PdfL
 
 export const writePdf = (table: ExportTable): Uint8Array => {
   const layout = pdfLayout(table.sizes.length);
-  // The notes for the colours used go above the table on the first page (one line each and a blank line).
+  // The notes for the colours used go right above the table on the first page (one line each and a blank line).
   const notes = exportMarks(table);
   const firstPageRows = layout.rowsPerPage - (notes.length > 0 ? notes.length + 1 : 0);
   const pages: ExportTable['rows'][] = [table.rows.slice(0, firstPageRows)];
