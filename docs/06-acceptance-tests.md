@@ -69,7 +69,7 @@
 **Then** נוצר דגם עם מקור "שכפול" ודגם מקור "סרפן בנות"
 **And** מידות, מידת בסיס, פרמטרים, ערכי בסיס, שיטות וחוקים זהים למקור, במזהים חדשים
 **And** בדגם החדש אין טבלת עבודה, אין גרסאות, אין תיקונים, אין חיובים ואין דיווחי זמן (המלצה BR-03)
-**And** קבצים – לפי D-18 (תלוי D-18).
+**And** רק קובצי ה-Illustrator מועתקים (לתיקייה שבה הם נמצאים, בשם פנוי); תמונת שער, PDF, השראה וקבצים נוספים אינם עוברים לדגם החדש (D-18)
 
 **Given** הדגם המשוכפל
 **When** המשתמשת משנה בו חוק דירוג
@@ -353,7 +353,7 @@
 | AT-01 | `domain/domain.test.ts`, `application/stage1.test.ts`, `sqlite/stage1.sqlite.test.ts` | – |
 | AT-02 | `domain/domain.test.ts`, `application/stage1.test.ts`, `sqlite/stage1.sqlite.test.ts`, `ui/pages/stage1.ui.test.tsx` | שמירה אחרי הפעלה מחדש |
 | AT-03 | `application/stage6.test.ts`, `sqlite/stage6.sqlite.test.ts`, `ui/pages/stage6.ui.test.tsx` | – |
-| AT-04 | `application/stage6.test.ts`, `sqlite/stage6.sqlite.test.ts`, `ui/pages/stage6.ui.test.tsx`, `application/stage7.test.ts` (העתקת AI) | קבצים נוספים – תלוי D-18 |
+| AT-04 | `application/stage6.test.ts`, `sqlite/stage6.sqlite.test.ts`, `ui/pages/stage6.ui.test.tsx`, `application/stage7.test.ts` (העתקת AI) | – |
 | AT-05 | `application/stage2.test.ts`, `application/stage4.test.ts`, `sqlite/stage2.sqlite.test.ts`, `ui/pages/stage2.ui.test.tsx` | – |
 | AT-06 – AT-10 | `domain/grading/engine.test.ts`, `application/stage4.test.ts`, `sqlite/stage4.sqlite.test.ts`, `ui/pages/stage4.ui.test.tsx` | – |
 | AT-11 – AT-13 | `domain/grading/engine.test.ts`, `application/stage4.test.ts`, `sqlite/stage4.sqlite.test.ts`, `ui/pages/stage4.ui.test.tsx` | שמירה אחרי הפעלה מחדש |

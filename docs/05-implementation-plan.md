@@ -141,7 +141,7 @@ src/ui/features/<x>/, src/ui/pages/
 
 **קבצים צפויים:** `0007_master_models.sql` (טבלאות דגמי אב; `models.source_master_model_id`, `source_model_id` עם triggers להתאמה ל-`source_type`; `model_parameters.source_*_parameter_id`); `src/domain/masterModels/MasterModel.ts`, `src/domain/models/copyStructure.ts` (העתקת פרמטרים וחוקים – טהור); `MasterModelRepository` + מימוש; use cases `models.create` עם מקור (`scratch` / `master` / `duplicate`), `models.describeSource`, `masterModels.{list,get,update,saveFromModel}` ("שמירה כדגם אב" – חדש או גרסה חדשה במשפחה); מסך ספריית דגמי אב וכרטיס דגם אב (קריאה בלבד – D-17), דיאלוג שמירה כדגם אב, שלב "מקור" באשף, גלריית דגמים (מציין מקום לתמונות עד שלב 7). העתקת קובץ Illustrator בשכפול – שלב 7.
 
-**תלויות:** שלבים 3–5. החלטות (הוכרעו): D-17, D-18 (חלקי), D-30.
+**תלויות:** שלבים 3–5. החלטות (הוכרעו): D-17, D-18, D-30.
 
 **בדיקות:** העתקה מלאה בכל כיוון; עצמאות; מזהים חדשים; UnitOfWork; משפחת גרסאות דגם אב; AT-03, AT-04.
 
@@ -169,7 +169,7 @@ src/ui/features/<x>/, src/ui/pages/
 
 **קבצים צפויים:** `0008_file_references.sql` (file_references, model_files; `models.folder_file_reference_id`); `src/domain/files/` (`FileReference`, ולידציית `storageKey`, סוג קובץ לפי סיומת); `FileReferenceRepository` + מימוש; `src/infrastructure/local/tauri/{TauriFileService,TauriExternalApplicationService,TauriDialogService,TauriAppSettingsService}.ts`; `src-tauri/src/workspace.rs` (פקודות דיסק מוגבלות לתיקיית העבודה) ו-`device_settings.rs`; use cases `files.{list,prepareNewModel,linkModelFolder,attach,open,openFolder,relink,unlink,setCover,coverImage}` (ללא יצירת תיקיות – D-09), `settings.{getDevice,chooseWorkspace}`; העתקת קובצי AI בשכפול (D-18); לשונית קבצים; הגדרות – תיקיית עבודה; תמונת שער בגלריה ובכרטיס. אשף הפעלה ראשונה – שלב 9 (יחד עם תיקיית הגיבויים והשחזור).
 
-**תלויות:** שלב 6. החלטות (הוכרעו): D-09, D-18 (חלקי), D-38. חבילות: `tauri-plugin-opener` 2.7.2 (Rust בלבד).
+**תלויות:** שלב 6. החלטות (הוכרעו): D-09, D-18, D-38. חבילות: `tauri-plugin-opener` 2.7.2 (Rust בלבד).
 
 **בדיקות:** ולידציית `storageKey` (דוחה נתיב מוחלט, אות כונן, `\`, `..`); slug בטוח ל-Windows; use cases עם `FileService` מדומה; קובץ חסר → `FILE_NOT_FOUND`; כפתור Illustrator מוצג רק כש-capability זמינה; הקובץ בדיסק לא נמחק בהסרת קישור; AT-18.
 
