@@ -109,7 +109,7 @@ application_settings, backup_history (עצמאיות)
 | status | TEXT | כן | `draft` / `in_progress` / `awaiting_sample` / `awaiting_corrections` / `approved` / `sent_to_production` / `completed` [SYS §9] |
 | model_type_id | TEXT | כן | FK → model_types (D-25) |
 | category_id | TEXT | לא | FK → model_categories (D-25) |
-| source_type | TEXT | כן | `scratch` / `master` / `duplicate` / `historical_import` (האחרון תלוי D-02) |
+| source_type | TEXT | כן | `scratch` / `master` / `duplicate` / `historical_import` (ייבוא טבלת בסיס מ-Excel – D-02, BR-23) |
 | source_master_model_id | TEXT | לא | FK → master_models |
 | source_model_id | TEXT | לא | FK → models (שכפול) |
 | initial_size_set_id | TEXT | לא | FK → size_sets; תבנית התחלתית בלבד [BP §7] |
@@ -288,7 +288,7 @@ application_settings, backup_history (עצמאיות)
 | name | TEXT | כן | מועתק מהספרייה או חופשי (מחליף שם-מילון/שם-חופשי/שם-להצגה של BP) |
 | dictionary_id | TEXT | לא | FK → parameter_dictionary |
 | sort_order | INTEGER | כן | |
-| source | TEXT | כן | `master` / `duplicate` / `manual` [BP §12]; `historical_import` תלוי D-02 |
+| source | TEXT | כן | `master` / `duplicate` / `manual` [BP §12]; `historical_import` – ייבוא מ-Excel (D-02, BR-23) |
 | source_master_parameter_id | TEXT | לא | FK → master_model_parameters |
 | source_model_parameter_id | TEXT | לא | FK → model_parameters |
 | base_value | REAL | לא* | *נדרש לחישוב |
@@ -440,7 +440,7 @@ application_settings, backup_history (עצמאיות)
 - **Unique:** `(model_id, version_number)`.
 - **מחיקה:** לעולם לא (D-23). trigger `BEFORE DELETE` חוסם.
 - **עדכון:** רק `status`, `notes`, `updated_at`; trigger `BEFORE UPDATE OF` על שאר העמודות חוסם.
-- **הושמט מהמקור:** "נוצרה על ידי פעולה (ידני / Make)" – לא רלוונטי; "נוצרה מטבלת עבודה" – כל גרסה נוצרת מטבלת העבודה (גרסה מייבוא היסטורי – D-02).
+- **הושמט מהמקור:** "נוצרה על ידי פעולה (ידני / Make)" – לא רלוונטי; "נוצרה מטבלת עבודה" – כל גרסה נוצרת מטבלת העבודה (ייבוא מ-Excel יוצר פרמטרים וחוקים, לא גרסה – D-02).
 
 ## 19. version_values
 
@@ -611,6 +611,6 @@ application_settings, backup_history (עצמאיות)
 ## 27. טבלאות שאינן כלולות
 
 - **היסטוריית שינויים (audit log)** – לא ב-MVP (D-07). ההיסטוריה: גרסאות, corrections, `created_at` / `updated_at`.
-- **ייבוא היסטורי** (טיוטת ייבוא לפני אישור) – D-02.
+- **ייבוא** – טיוטת הייבוא מ-Excel נשמרת בזיכרון עד האישור, ללא טבלה; ייבוא מ-PDF אינו ב-MVP (D-02).
 - **ייצוא** – D-11.
 - **משתמשים, הרשאות, `tenant_id`, עמודות סנכרון** – לא ב-MVP; תלוי D-32, D-33, D-37.
