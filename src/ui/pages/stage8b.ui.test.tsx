@@ -206,7 +206,7 @@ describe('home page – hours this month (docs/02 §1, D-44)', () => {
     expect(screen.getByRole('link', { name: 'דף הבית' })).toBeInTheDocument();
   });
 
-  it('the total of this month, last month beside it, and a bar per client largest first (up to five, then "and N more")', async () => {
+  it('the total of this month, last month beside it, and a client pie: five slices largest first and grey "others", with a legend', async () => {
     const byClient = Object.fromEntries(clients.map((c, i) => [c.id, (i + 1) * 30])); // 30 … 210 minutes
     const totals = home(byClient);
 
@@ -216,20 +216,37 @@ describe('home page – hours this month (docs/02 §1, D-44)', () => {
     expect(totals).toHaveBeenCalledWith(month);
     expect(totals).toHaveBeenCalledWith(lastMonth);
 
+    // The pie: one slice per legend row, its name, time and share in the slice tooltip and the image name.
+    const pie = within(widget).getByRole('img', { name: new RegExp(`^${he.dashboard.workHours.byClient}`) });
+    const slices = pie.querySelectorAll('path');
+    expect(slices).toHaveLength(6);
+    expect(slices[0]?.querySelector('title')?.textContent).toBe('שירה: 3:30 (25%)');
+    expect(slices[0]).toHaveAttribute('fill', 'var(--chart-series-1)');
+    expect(slices[5]).toHaveAttribute('fill', 'var(--chart-other)');
+
     const rows = within(within(widget).getByRole('list', { name: he.dashboard.workHours.byClient })).getAllByRole('listitem');
-    expect(rows.map((r) => within(r).getByRole('link').textContent)).toEqual(['שירה', 'נועה', 'מאיה', 'ליה', 'רוזס']);
+    expect(rows.slice(0, 5).map((r) => within(r).getByRole('link').textContent)).toEqual(['שירה', 'נועה', 'מאיה', 'ליה', 'רוזס']);
     expect(within(rows[0] as HTMLElement).getByText('3:30')).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getByText('25%')).toBeInTheDocument();
     expect(within(rows[0] as HTMLElement).getByRole('link')).toHaveAttribute('href', `/clients/${uuid(56)}`);
-    expect(within(widget).getByText(fill(he.dashboard.workHours.more, { count: 2 }))).toBeInTheDocument();
+    expect(within(rows[5] as HTMLElement).getByText(fill(he.dashboard.workHours.othersCount, { count: 2 }))).toBeInTheDocument();
+    expect(within(rows[5] as HTMLElement).getByText('1:30')).toBeInTheDocument(); // 30 + 60 minutes
     expect(within(widget).getByRole('link', { name: he.dashboard.workHours.toClients })).toHaveAttribute('href', '/clients');
   });
 
-  it('no hours this month: 0:00 and a short note instead of bars', async () => {
+  it('one client: a whole circle', async () => {
+    home({ [uuid(50)]: 45 });
+    const pie = await screen.findByRole('img', { name: new RegExp(`^${he.dashboard.workHours.byClient}`) });
+    expect(pie.querySelectorAll('path')).toHaveLength(0);
+    expect(pie.querySelector('circle title')?.textContent).toBe('ארנסטר: 0:45 (100%)');
+  });
+
+  it('no hours this month: 0:00 and a short note instead of the pie', async () => {
     home({});
     const widget = await screen.findByRole('region', { name: he.dashboard.workHours.title });
     expect(await within(widget).findByText('0:00')).toBeInTheDocument();
     expect(within(widget).getByText(he.dashboard.workHours.none)).toBeInTheDocument();
-    expect(within(widget).queryByRole('list')).not.toBeInTheDocument();
+    expect(within(widget).queryByRole('img')).not.toBeInTheDocument();
   });
 });
 

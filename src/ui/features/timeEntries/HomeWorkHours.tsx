@@ -4,6 +4,7 @@ import { ErrorView, LoadingView } from '../../components/StatusViews';
 import { he } from '../../i18n/he';
 import { formatDuration } from '../../lib/format';
 import { loadAll } from '../../lib/loadAll';
+import { pieParts, slicePath, type PiePart } from '../../lib/pie';
 import { useAsyncResult } from '../../lib/useAsyncResult';
 import { workPeriodRange, type WorkPeriod } from '../../lib/workPeriod';
 import { routes } from '../../routes';
@@ -11,15 +12,17 @@ import { useUseCases } from '../../ServicesProvider';
 import { fill } from '../labels';
 
 const t = he.dashboard.workHours;
-const TOP = 5;
 
 const rangeOf = (period: WorkPeriod) => workPeriodRange({ period, from: '', to: '' }) ?? { from: null, to: null };
 const sum = (minutes: Readonly<Record<string, number>>) => Object.values(minutes).reduce((a, b) => a + b, 0);
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+const partLabel = (p: PiePart) => `${p.name}: ${formatDuration(p.value)} (${percent(p.share)})`;
 
 /**
- * Home page – hours this month (D-44; docs/02-ui-spec.md §1): the total, last month beside it, and one bar per client
- * with time this month, largest first, on one baseline. Names and figures are printed, so the bars need no legend; the
- * client list (hours column, any period) is the table view. `reloadKey` changes when a timer starts or stops.
+ * Home page – hours this month (D-44; docs/02-ui-spec.md §1): the total, last month beside it, and a pie of the clients'
+ * share of this month's hours. Slice colours come in a fixed order (validated adjacent pairs, the last slice beside
+ * the first), "others" in grey; the legend prints every name, time and share, so identity never rests on colour
+ * alone. The client list (hours column, any period) is the table view. `reloadKey` changes when a timer starts or stops.
  */
 export const HomeWorkHours = ({ reloadKey }: { reloadKey: number }) => {
   const useCases = useUseCases();
@@ -52,11 +55,10 @@ const Figures = ({
   last: { readonly byClient: Readonly<Record<string, number>> };
   clients: readonly { readonly id: string; readonly name: string }[];
 }) => {
-  const rows = clients
-    .map((c) => ({ id: c.id, name: c.name, minutes: month.byClient[c.id] ?? 0 }))
-    .filter((r) => r.minutes > 0)
-    .sort((a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name, 'he'));
-  const max = rows[0]?.minutes ?? 0;
+  const parts = pieParts(
+    clients.map((c) => ({ id: c.id, name: c.name, value: month.byClient[c.id] ?? 0 })),
+    t.others,
+  );
 
   return (
     <>
@@ -66,25 +68,47 @@ const Figures = ({
       <p className="muted">
         <bdi dir="ltr">{fill(t.lastMonth, { duration: formatDuration(sum(last.byClient)) })}</bdi>
       </p>
-      {rows.length === 0 ? (
-        <p className="muted">{t.none}</p>
-      ) : (
-        <ul className="bar-list" aria-label={t.byClient}>
-          {rows.slice(0, TOP).map((row) => (
-            <li key={row.id}>
-              <Link to={routes.clientCard(row.id)}>{row.name}</Link>
-              <span className="bar-track" aria-hidden="true">
-                <span className="bar" style={{ inlineSize: `${(row.minutes / max) * 100}%` }} title={`${row.name}: ${formatDuration(row.minutes)}`} />
-              </span>
-              <bdi dir="ltr" className="bar-value">
-                {formatDuration(row.minutes)}
-              </bdi>
-            </li>
-          ))}
-        </ul>
-      )}
-      {rows.length > TOP && <p className="muted">{fill(t.more, { count: rows.length - TOP })}</p>}
+      {parts.length === 0 ? <p className="muted">{t.none}</p> : <ClientPie parts={parts} />}
       <Link to={routes.clients()}>{t.toClients}</Link>
     </>
   );
 };
+
+const SIZE = 160;
+const R = SIZE / 2 - 2;
+
+/** Slot colours by position; the folded "others" is always grey. */
+const colourOf = (p: PiePart, index: number) => (p.id === null ? 'var(--chart-other)' : `var(--chart-series-${index + 1})`);
+
+const ClientPie = ({ parts }: { parts: readonly PiePart[] }) => (
+  <div className="pie-chart">
+    <svg className="pie" width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={`${t.byClient}: ${parts.map(partLabel).join(', ')}`}>
+      {parts.map((p, i) => {
+        const d = slicePath(SIZE / 2, SIZE / 2, R, p.start, p.end);
+        return d === null ? (
+          <circle key={p.id ?? 'others'} cx={SIZE / 2} cy={SIZE / 2} r={R} fill={colourOf(p, i)}>
+            <title>{partLabel(p)}</title>
+          </circle>
+        ) : (
+          <path key={p.id ?? 'others'} d={d} fill={colourOf(p, i)}>
+            <title>{partLabel(p)}</title>
+          </path>
+        );
+      })}
+    </svg>
+    <ul className="pie-legend" aria-label={t.byClient}>
+      {parts.map((p, i) => (
+        <li key={p.id ?? 'others'}>
+          <span className="pie-swatch" style={{ background: colourOf(p, i) }} aria-hidden="true" />
+          {p.id === null ? <span>{fill(t.othersCount, { count: p.count })}</span> : <Link to={routes.clientCard(p.id)}>{p.name}</Link>}
+          <bdi dir="ltr" className="pie-value">
+            {formatDuration(p.value)}
+          </bdi>
+          <bdi dir="ltr" className="pie-share muted">
+            {percent(p.share)}
+          </bdi>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
