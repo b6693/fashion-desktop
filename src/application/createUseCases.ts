@@ -1,5 +1,6 @@
 import type { UnitOfWork } from '../ports/UnitOfWork';
 import type { Clock } from '../ports/services/Clock';
+import type { ClipboardService } from '../ports/services/ClipboardService';
 import type { ExportService } from '../ports/services/ExportService';
 import type { ImportService } from '../ports/services/ImportService';
 import type { AppSettingsService } from '../ports/services/AppSettingsService';
@@ -48,6 +49,8 @@ export interface UseCaseDeps {
   readonly exportService?: ExportService;
   /** BR-23: picking an Excel file to import; absent where the runtime cannot (capability canImportFile). */
   readonly importService?: ImportService;
+  /** D-43: copying a table to the clipboard; absent where the runtime cannot (capability canCopyToClipboard). */
+  readonly clipboardService?: ClipboardService;
   /** Stage 7 (D-09, D-38): absent where the runtime has no local files. */
   readonly fileService?: FileService;
   readonly dialogService?: DialogService;

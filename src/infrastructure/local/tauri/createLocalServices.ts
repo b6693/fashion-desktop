@@ -10,6 +10,7 @@ import { CryptoIdGenerator } from './CryptoIdGenerator';
 import { SystemClock } from './SystemClock';
 import { TauriLogger } from './TauriLogger';
 import { TauriExportService } from './TauriExportService';
+import { WebViewClipboardService } from './WebViewClipboardService';
 import { TauriAppSettingsService } from './TauriAppSettingsService';
 import { TauriBackupService } from './TauriBackupService';
 import { TauriRestoreService } from './TauriRestoreService';
@@ -60,6 +61,7 @@ export const createLocalServices = async (): Promise<AppServices> => {
       appInfo,
       exportService: new TauriExportService(),
       importService: new TauriImportService(),
+      clipboardService: new WebViewClipboardService(),
       appSettings,
       fileService: new TauriFileService(appSettings),
       dialogService: new TauriDialogService(),

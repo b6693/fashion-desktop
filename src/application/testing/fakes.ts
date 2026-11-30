@@ -18,7 +18,7 @@ import type { FileReferenceRepository, ModelFileView } from '../../ports/reposit
 import type { Payment } from '../../domain/payments/Payment';
 import type { PaymentListFilter, PaymentRepository, PaymentSummary } from '../../ports/repositories/PaymentRepository';
 import type { TimeEntry } from '../../domain/timeEntries/TimeEntry';
-import type { TimeEntryRepository } from '../../ports/repositories/TimeEntryRepository';
+import type { ModelWorkTotal, TimeEntryRepository, WorkTimeRange } from '../../ports/repositories/TimeEntryRepository';
 import type { ProductFile, ProductFileFile, ProductFileModel } from '../../domain/productFiles/ProductFile';
 import type { ProductFileListFilter, ProductFileRepository, ProductFileSummary } from '../../ports/repositories/ProductFileRepository';
 import type { BackupRecord } from '../../domain/backup/Backup';
@@ -781,6 +781,17 @@ class TimeEntryRepo implements TimeEntryRepository {
     if (!entry) return null;
     const model = this.t.models.get(entry.modelId);
     return { ...entry, modelName: model?.name ?? '', clientName: model ? (this.t.clients.get(model.clientId)?.name ?? '') : '' };
+  }
+  async totalsByModel(range: WorkTimeRange) {
+    const totals = new Map<string, ModelWorkTotal>();
+    for (const e of this.t.timeEntries.values()) {
+      if (e.endedAt === null || e.durationMinutes === null) continue;
+      if ((range.from !== null && e.startedAt < range.from) || (range.to !== null && e.startedAt >= range.to)) continue;
+      const clientId = this.t.models.get(e.modelId)?.clientId ?? '';
+      const current = totals.get(e.modelId);
+      totals.set(e.modelId, { modelId: e.modelId, clientId, minutes: (current?.minutes ?? 0) + e.durationMinutes });
+    }
+    return [...totals.values()];
   }
   async insert(entry: TimeEntry) {
     this.checkActive(entry);

@@ -5,6 +5,7 @@ import { SelectField, TextField } from '../components/FormFields';
 import { EmptyView, ErrorView, LoadingView } from '../components/StatusViews';
 import { useToast } from '../components/Toast';
 import { ClientFormDialog } from '../features/clients/ClientFormDialog';
+import { WorkHours, WorkPeriodFilter, useWorkTotals } from '../features/timeEntries/WorkPeriodFilter';
 import { clientStatusLabel, clientStatusOptions } from '../features/labels';
 import { he } from '../i18n/he';
 import { useAsyncResult } from '../lib/useAsyncResult';
@@ -13,7 +14,7 @@ import { useUseCases } from '../ServicesProvider';
 
 const t = he.clients;
 
-/** Clients list (docs/02-ui-spec.md §2). `?new=1` opens the new-client dialog (from the dashboard). */
+/** Clients list (docs/02-ui-spec.md §2) with hours worked in a chosen period (D-44). `?new=1` opens the new-client dialog (from the dashboard). */
 export const ClientsPage = () => {
   const useCases = useUseCases();
   const toast = useToast();
@@ -28,6 +29,7 @@ export const ClientsPage = () => {
     [useCases, search, status],
   );
   const { state, reload } = useAsyncResult(load);
+  const work = useWorkTotals();
   const filtered = search.trim() !== '' || status !== '';
 
   const setCreating = (open: boolean) => setParams(open ? { new: '1' } : {}, { replace: true });
@@ -49,6 +51,7 @@ export const ClientsPage = () => {
           options={clientStatusOptions}
           placeholder={he.app.all}
         />
+        <WorkPeriodFilter work={work} />
       </div>
 
       {state.status === 'loading' && <LoadingView />}
@@ -83,6 +86,9 @@ export const ClientsPage = () => {
               <th scope="col">{t.columns.models}</th>
               <th scope="col">{t.columns.openModels}</th>
               <th scope="col">{t.columns.status}</th>
+              <th scope="col" title={he.workTime.hint}>
+                {he.workTime.column}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -101,6 +107,9 @@ export const ClientsPage = () => {
                   <bdi dir="ltr">{client.openModelCount}</bdi>
                 </td>
                 <td>{clientStatusLabel(client.status)}</td>
+                <td>
+                  <WorkHours minutes={work.totals?.byClient[client.id]} loading={work.totals === null} />
+                </td>
               </tr>
             ))}
           </tbody>

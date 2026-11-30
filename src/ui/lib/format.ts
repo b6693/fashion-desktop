@@ -38,6 +38,16 @@ export const fromLocalInput = (value: string): string | null => {
   return Number.isNaN(d.getTime()) ? value : d.toISOString();
 };
 
+/** YYYY-MM → MM/yyyy (a monthly charge – D-42). */
+export const formatMonth = (isoMonth: string | null): string => {
+  if (isoMonth === null) return '';
+  const [year, month] = isoMonth.split('-');
+  return year && month ? `${month}/${year}` : isoMonth;
+};
+
+/** The local calendar month, YYYY-MM. */
+export const currentMonth = (now: Date = new Date()): string => `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+
 /** YYYY-MM-DD (a calendar date, no time zone) → dd/MM/yyyy. */
 export const formatDate = (isoDate: string | null): string => {
   if (isoDate === null) return '';

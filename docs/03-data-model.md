@@ -65,6 +65,7 @@ application_settings, backup_history (עצמאיות)
 | email | TEXT | לא | |
 | notes | TEXT | לא | |
 | status | TEXT | כן | `active` / `inactive`, ברירת מחדל `active` |
+| billing_type | TEXT | כן | `per_model` / `monthly`, ברירת מחדל `per_model` – סוג החיוב של הלקוחה (D-42; migration 0013) |
 
 - **FK:** אין.
 - **Indexes:** `status`.
@@ -523,7 +524,7 @@ application_settings, backup_history (עצמאיות)
 
 ## 23. payments
 
-**מטרה:** חיובים לפי לקוחה / עונה / דגם; מספר חיובים לדגם, כל חיוב רשומה עצמאית [SYS §22, BP §23].
+**מטרה:** חיובים לפי לקוחה / עונה / דגם; מספר חיובים לדגם, כל חיוב רשומה עצמאית [SYS §22, BP §23]. חיוב חודשי של לקוחה – ללא דגם, עם `billing_month` (D-42).
 
 | שדה | סוג | חובה | הערות |
 |---|---|---|---|
@@ -532,6 +533,7 @@ application_settings, backup_history (עצמאיות)
 | season_id | TEXT | לא | FK מורכב → seasons |
 | model_id | TEXT | לא | FK מורכב → models |
 | billing_stage | TEXT | כן | `model_sample` / `corrections_done` / `final_delivery` / `other` (D-22) |
+| billing_month | TEXT | לא | `YYYY-MM` – החודש שחיוב חודשי מכסה (D-42; migration 0013) |
 | amount_minor | INTEGER | כן | אגורות / סנטים; `CHECK (amount_minor > 0)` |
 | currency | TEXT | כן | `ILS` / `USD` (D-22), ברירת מחדל `ILS` |
 | charge_date | TEXT | לא | |
@@ -544,7 +546,7 @@ application_settings, backup_history (עצמאיות)
 | external_doc_id | TEXT | לא | הכנה ל-Paperless (D-12) |
 | notes | TEXT | לא | |
 
-- **CHECK:** `status <> 'paid' OR paid_date IS NOT NULL`; `due_date IS NULL OR charge_date IS NULL OR due_date >= charge_date`. "באיחור" מחושב בתצוגה (D-22) – אינו נשמר.
+- **CHECK:** `status <> 'paid' OR paid_date IS NOT NULL`; `due_date IS NULL OR charge_date IS NULL OR due_date >= charge_date`. `billing_month` – `NULL` או `YYYY-MM` עם חודש 01–12. "באיחור" מחושב בתצוגה (D-22) – אינו נשמר.
 - **FK:** `client_id → clients RESTRICT`; `(season_id, client_id) → seasons(id, client_id) RESTRICT`; `(model_id, client_id) → models(id, client_id) RESTRICT` (FK מורכב אינו נאכף כשאחד הערכים NULL – מתאים לשדות האופציונליים); `accounting_doc_file_id → file_references ON DELETE SET NULL`.
 - **Indexes:** `client_id`, `season_id`, `model_id`, `status`, `due_date`.
 - **מחיקה:** מותרת באישור, או `cancelled` (המלצה: cancelled).

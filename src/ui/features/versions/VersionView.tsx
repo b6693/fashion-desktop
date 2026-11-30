@@ -10,6 +10,7 @@ import { useAsyncResult } from '../../lib/useAsyncResult';
 import { useSubmit } from '../../lib/useSubmit';
 import { useUseCases } from '../../ServicesProvider';
 import { CorrectionLegend } from '../corrections/CorrectionLegend';
+import { TableCopy } from '../tableCopy/TableCopy';
 import { fill, versionStatusOptions } from '../labels';
 import { VersionExport } from './VersionExport';
 import { VersionGrid } from './VersionGrid';
@@ -17,7 +18,18 @@ import { VersionGrid } from './VersionGrid';
 const t = he.versions;
 
 /** One version: its frozen table, status and notes (the only editable fields) and export (docs/02-ui-spec.md §8.8). */
-export const VersionView = ({ versionId, onBack, onChanged }: { versionId: string; onBack: () => void; onChanged: () => void }) => {
+export const VersionView = ({
+  versionId,
+  fileName,
+  onBack,
+  onChanged,
+}: {
+  versionId: string;
+  /** The suggested export file name (VersionsTab). */
+  fileName: string;
+  onBack: () => void;
+  onChanged: () => void;
+}) => {
   const useCases = useUseCases();
   const load = useCallback(() => useCases.versions.get(versionId), [useCases, versionId]);
   const { state, reload } = useAsyncResult(load);
@@ -46,9 +58,11 @@ export const VersionView = ({ versionId, onBack, onChanged }: { versionId: strin
         }}
       />
       <p className="field-hint">{t.readOnly}</p>
-      <VersionGrid detail={detail} />
+      <TableCopy copy={(kind) => useCases.versions.copyTable(version.id, kind)}>
+        <VersionGrid detail={detail} />
+      </TableCopy>
       {version.correctionCount > 0 && <CorrectionLegend />}
-      <VersionExport version={version} />
+      <VersionExport version={version} fileName={fileName} />
     </section>
   );
 };

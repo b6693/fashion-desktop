@@ -23,15 +23,15 @@ describe('migrations', () => {
   });
   afterEach(() => db.cleanup());
 
-  it('brings an empty database to the latest version (12) with the stage 0–9 tables', async () => {
+  it('brings an empty database to the latest version (13) with the stage 0–9 tables', async () => {
     const executor = withErrorMapping(db.open());
     await configureConnection(executor);
 
     const outcome = await runMigrations(executor, MIGRATIONS, testLogger);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(12);
-    expect(outcome).toEqual({ fromVersion: 0, toVersion: 12 });
-    expect(await readSchemaVersion(executor)).toBe(12);
+    expect(LATEST_SCHEMA_VERSION).toBe(13);
+    expect(outcome).toEqual({ fromVersion: 0, toVersion: 13 });
+    expect(await readSchemaVersion(executor)).toBe(13);
     const tables = await executor.select<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     );
@@ -166,6 +166,29 @@ describe('migrations', () => {
     ).rejects.toThrow();
     await expect(executor.execute("UPDATE models SET source_type = 'duplicate', source_model_id = 'm1' WHERE id = 'm1'")).rejects.toThrow();
     expect(await executor.select('PRAGMA foreign_key_check')).toEqual([]);
+  });
+
+  it('upgrades a version 12 database (0013, D-42): clients are billed per model, charges have no month, bad values are refused', async () => {
+    const executor = withErrorMapping(db.open());
+    await configureConnection(executor);
+    await runMigrations(executor, MIGRATIONS.slice(0, 12), testLogger);
+    const t = '2026-11-30T08:00:00.000Z';
+    await executor.execute("INSERT INTO clients (id, name, created_at, updated_at) VALUES ('c1', 'לקוחה', ?, ?)", [t, t]);
+    await executor.execute(
+      "INSERT INTO payments (id, client_id, billing_stage, amount_minor, created_at, updated_at) VALUES ('p1', 'c1', 'other', 100000, ?, ?)",
+      [t, t],
+    );
+
+    expect(await runMigrations(executor, MIGRATIONS, testLogger)).toEqual({ fromVersion: 12, toVersion: LATEST_SCHEMA_VERSION });
+    expect(await executor.select('SELECT name, billing_type FROM clients')).toEqual([{ name: 'לקוחה', billing_type: 'per_model' }]);
+    expect(await executor.select('SELECT id, billing_month FROM payments')).toEqual([{ id: 'p1', billing_month: null }]);
+    await executor.execute("UPDATE clients SET billing_type = 'monthly' WHERE id = 'c1'");
+    await executor.execute("UPDATE payments SET billing_month = '2026-11' WHERE id = 'p1'");
+    await expect(executor.execute("UPDATE clients SET billing_type = 'weekly' WHERE id = 'c1'")).rejects.toThrow();
+    for (const month of ['2026-13', '2026-00', '2026-1', '11/2026']) {
+      await expect(executor.execute('UPDATE payments SET billing_month = ? WHERE id = ?', [month, 'p1'])).rejects.toThrow();
+    }
+    expect(await executor.select('SELECT billing_month FROM payments')).toEqual([{ billing_month: '2026-11' }]);
   });
 
   it('seeds the initial model types and categories (D-25)', async () => {

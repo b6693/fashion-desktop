@@ -1,7 +1,7 @@
 import type { TimeEntry, WorkType } from '../../../../domain/timeEntries/TimeEntry';
-import type { ActiveTimeEntry, TimeEntryRepository } from '../../../../ports/repositories/TimeEntryRepository';
-import type { SqlExecutor, SqlRow } from '../SqlExecutor';
-import { asNumberOrNull, asText, asTextOrNull, asTime, asTimeOrNull, asUuid } from './rows';
+import type { ActiveTimeEntry, ModelWorkTotal, TimeEntryRepository, WorkTimeRange } from '../../../../ports/repositories/TimeEntryRepository';
+import type { SqlExecutor, SqlRow, SqlValue } from '../SqlExecutor';
+import { asNumber, asNumberOrNull, asText, asTextOrNull, asTime, asTimeOrNull, asUuid } from './rows';
 
 // Time entries (docs/03-data-model.md §24). One running timer is enforced by ux_time_entries_active (D-21).
 
@@ -36,6 +36,27 @@ export class SqliteTimeEntryRepository implements TimeEntryRepository {
        WHERE t.ended_at IS NULL LIMIT 1`,
     );
     return row ? { ...toEntry(row), modelName: asText(row['model_name']), clientName: asText(row['client_name']) } : null;
+  }
+
+  async totalsByModel(range: WorkTimeRange): Promise<ModelWorkTotal[]> {
+    const where = ['t.ended_at IS NOT NULL'];
+    const values: SqlValue[] = [];
+    if (range.from !== null) {
+      where.push('t.started_at >= ?');
+      values.push(range.from);
+    }
+    if (range.to !== null) {
+      where.push('t.started_at < ?');
+      values.push(range.to);
+    }
+    const rows = await this.db.select(
+      `SELECT t.model_id, m.client_id, SUM(t.duration_minutes) AS minutes
+       FROM time_entries t JOIN models m ON m.id = t.model_id
+       WHERE ${where.join(' AND ')}
+       GROUP BY t.model_id, m.client_id`,
+      values,
+    );
+    return rows.map((row) => ({ modelId: asText(row['model_id']), clientId: asText(row['client_id']), minutes: asNumber(row['minutes']) }));
   }
 
   async insert(e: TimeEntry): Promise<void> {

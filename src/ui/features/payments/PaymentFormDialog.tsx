@@ -1,6 +1,6 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import type { PaymentItem } from '../../../application/UseCases';
-import { fromMinor } from '../../../domain/payments/Payment';
+import { fromMinor, type BillingStage } from '../../../domain/payments/Payment';
 import { ok } from '../../../shared/Result';
 import { Dialog } from '../../components/Dialog';
 import { SelectField, TextAreaField, TextField } from '../../components/FormFields';
@@ -25,12 +25,18 @@ const screenMessages = (details: Readonly<Record<string, unknown>> | undefined):
   ...(details?.['accountingDocUrl'] === 'invalid_value' ? { accountingDocUrl: t.urlInvalid } : {}),
 });
 
-/** Client, season and model given by the screen (the model tab fixes all three – docs/02-ui-spec.md §8.11). */
+/**
+ * What the screen fills in: the model tab fixes client, season and model (docs/02-ui-spec.md §8.11); the client card
+ * fixes the client and, for a monthly client, suggests stage and month (§3, D-42).
+ */
 export interface PaymentContext {
   readonly clientId?: string;
   readonly seasonId?: string;
   readonly modelId?: string;
   readonly fixed?: boolean;
+  readonly clientFixed?: boolean;
+  readonly billingStage?: BillingStage;
+  readonly billingMonth?: string;
 }
 
 /** New / edit charge (docs/02-ui-spec.md §10; BR-21, D-12, D-22). */
@@ -50,7 +56,8 @@ export const PaymentFormDialog = ({
   const [clientId, setClientId] = useState(payment?.clientId ?? context.clientId ?? '');
   const [seasonId, setSeasonId] = useState<string>(payment?.seasonId ?? context.seasonId ?? '');
   const [modelId, setModelId] = useState<string>(payment?.modelId ?? context.modelId ?? '');
-  const [billingStage, setBillingStage] = useState<string>(payment?.billingStage ?? '');
+  const [billingStage, setBillingStage] = useState<string>(payment?.billingStage ?? context.billingStage ?? '');
+  const [billingMonth, setBillingMonth] = useState<string>(payment ? (payment.billingMonth ?? '') : (context.billingMonth ?? ''));
   const [amount, setAmount] = useState(payment ? String(fromMinor(payment.amountMinor)) : '');
   const [currency, setCurrency] = useState<string>(payment?.currency ?? 'ILS');
   const [chargeDate, setChargeDate] = useState<string>(payment?.chargeDate ?? '');
@@ -90,6 +97,7 @@ export const PaymentFormDialog = ({
       seasonId: seasonId || null,
       modelId: modelId || null,
       billingStage,
+      billingMonth: billingMonth || null,
       amount: parsed,
       currency,
       chargeDate: chargeDate || null,
@@ -119,7 +127,7 @@ export const PaymentFormDialog = ({
           options={opts.clients.map((c) => ({ value: c.id, label: c.name }))}
           placeholder={t.chooseClient}
           error={errors['clientId']}
-          disabled={fixed}
+          disabled={fixed || context.clientFixed === true}
         />
         <SelectField
           label={f.seasonId}
@@ -146,7 +154,10 @@ export const PaymentFormDialog = ({
           error={errors['modelId']}
           disabled={fixed}
         />
-        <SelectField label={f.billingStage} required value={billingStage} onChange={setBillingStage} options={billingStageOptions} placeholder={t.chooseStage} error={errors['billingStage']} />
+        <div className="form-row">
+          <SelectField label={f.billingStage} required value={billingStage} onChange={setBillingStage} options={billingStageOptions} placeholder={t.chooseStage} error={errors['billingStage']} />
+          <TextField label={f.billingMonth} type="month" ltr value={billingMonth} onChange={setBillingMonth} hint={t.monthHint} error={errors['billingMonth']} />
+        </div>
         <div className="form-row">
           <TextField label={f.amount} required ltr value={amount} onChange={setAmount} hint={t.amountHint} error={amountError ?? errors['amount']} />
           <SelectField label={f.currency} required value={currency} onChange={setCurrency} options={currencyOptions} error={errors['currency']} />

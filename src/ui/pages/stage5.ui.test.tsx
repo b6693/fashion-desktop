@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { UseCases, VersionDetail, WorkingTableView } from '../../application/UseCases';
@@ -132,6 +132,64 @@ describe('correction marks in the working table (BR-14, BR-15; AT-16)', () => {
   });
 });
 
+describe('copying the table for the product file (D-43)', () => {
+  const copyable: Partial<RuntimeCapabilities> = { canCopyToClipboard: true };
+  const openVersion = async (copyTable: UseCases['versions']['copyTable'], capabilities: Partial<RuntimeCapabilities> = copyable) => {
+    open(
+      'versions',
+      { workingTable: { get: vi.fn(async () => ok(view(full()))) }, versions: { list: vi.fn(async () => ok([version(1)])), get: vi.fn(async () => ok(detail(version(1)))), copyTable } },
+      capabilities,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: he.versions.view }));
+    await screen.findByRole('heading', { name: fill(he.versions.viewTitle, { number: 1 }) });
+  };
+
+  it('hidden where the runtime has no clipboard (canCopyToClipboard)', async () => {
+    await openVersion(vi.fn(), {});
+    expect(screen.queryByRole('button', { name: he.tableCopy.sample })).not.toBeInTheDocument();
+  });
+
+  it('a version: "copy for sample" and "copy for production"; Ctrl+C in the table copies every size, in any keyboard layout', async () => {
+    const copyTable = vi.fn(async () => ok(null));
+    await openVersion(copyTable);
+
+    await userEvent.click(screen.getByRole('button', { name: he.tableCopy.sample }));
+    expect(copyTable).toHaveBeenLastCalledWith(version(1).id, 'sample');
+    expect(await screen.findByText(he.tableCopy.copied)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: he.tableCopy.production }));
+    expect(copyTable).toHaveBeenLastCalledWith(version(1).id, 'production');
+
+    copyTable.mockClear();
+    await userEvent.click(screen.getByLabelText(cellName('10', '3.75')));
+    await userEvent.keyboard('{Control>}c{/Control}');
+    expect(copyTable).toHaveBeenCalledWith(version(1).id, 'production');
+    // A Hebrew layout sends "ב" for the C key.
+    fireEvent.keyDown(screen.getByLabelText(cellName('8', '27.5')), { key: 'ב', code: 'KeyC', ctrlKey: true });
+    expect(copyTable).toHaveBeenCalledTimes(2);
+  });
+
+  it('a failed copy says why', async () => {
+    await openVersion(vi.fn(async () => err(appError('VALIDATION_FAILED', 'table_copy_empty', { reason: 'table_copy_empty' }))));
+    await userEvent.click(screen.getByRole('button', { name: he.tableCopy.sample }));
+    expect(await screen.findByText(he.rules.table_copy_empty)).toBeInTheDocument();
+  });
+
+  it('the working table: Ctrl+C on a cell copies every size; Ctrl+C inside the cell editor is left to the field', async () => {
+    const copyTable = vi.fn(async () => ok(null));
+    open('workingTable', { workingTable: { get: vi.fn(async () => ok(view(full()))), copyTable } }, copyable);
+
+    const cell10 = await screen.findByRole('button', { name: cellName('10', '29') });
+    await userEvent.click(cell10);
+    await userEvent.keyboard('{Control>}c{/Control}');
+    expect(copyTable).toHaveBeenCalledWith(model.id, 'production');
+
+    await userEvent.dblClick(cell10);
+    await userEvent.keyboard('{Control>}c{/Control}');
+    expect(screen.getByRole('textbox', { name: fill(he.workingTable.cellLabel, { letter: 'A', size: '10' }) })).toBeInTheDocument();
+    expect(copyTable).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('corrections tab (docs/02 §8.9)', () => {
   it('lists the marks of the current round with type as text; remove clears one', async () => {
     const marked = cell(2, { correctionType: 'professional_change', correctionNote: 'להרחיב' });
@@ -208,17 +266,27 @@ describe('versions tab (docs/02 §8.8; AT-14, AT-15)', () => {
     expect(screen.queryByRole('button', { name: he.versions.export.sample })).not.toBeInTheDocument();
   });
 
-  it('export: sample and production, PDF or Excel, with a suggested file name (D-11)', async () => {
+  it('export: sample and production, PDF or Excel; the suggested file name is the model name and number (D-11, 2026-11-30)', async () => {
+    const exportVersion = vi.fn(async () => ok({ saved: true }));
+    const numbered = { ...model, name: 'מניח', modelNumber: '263623' } as ModelSummary;
+    open('versions', { ...versionsUseCases({ export: exportVersion }), models: { get: vi.fn(async () => ok(numbered)) } }, { canExportFile: true });
+    await userEvent.click(await screen.findByRole('button', { name: he.versions.view }));
+
+    await userEvent.click(await screen.findByRole('button', { name: he.versions.export.sample }));
+    expect(exportVersion).toHaveBeenCalledWith(version(1).id, { kind: 'sample', format: 'pdf', fileName: 'מניח 263623' });
+    expect(await screen.findByText(he.versions.export.saved)).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText(he.versions.export.format), 'Excel');
+    await userEvent.click(screen.getByRole('button', { name: he.versions.export.production }));
+    expect(exportVersion).toHaveBeenLastCalledWith(version(1).id, { kind: 'production', format: 'xlsx', fileName: 'מניח 263623' });
+  });
+
+  it('a model without a number: the suggested file name is the model name', async () => {
     const exportVersion = vi.fn(async () => ok({ saved: true }));
     open('versions', versionsUseCases({ export: exportVersion }), { canExportFile: true });
     await userEvent.click(await screen.findByRole('button', { name: he.versions.view }));
 
     await userEvent.click(await screen.findByRole('button', { name: he.versions.export.sample }));
-    expect(exportVersion).toHaveBeenCalledWith(version(1).id, { kind: 'sample', format: 'pdf', fileName: 'חצאית - גרסה 1 - סמפל' });
-    expect(await screen.findByText(he.versions.export.saved)).toBeInTheDocument();
-
-    await userEvent.selectOptions(screen.getByLabelText(he.versions.export.format), 'Excel');
-    await userEvent.click(screen.getByRole('button', { name: he.versions.export.production }));
-    expect(exportVersion).toHaveBeenLastCalledWith(version(1).id, { kind: 'production', format: 'xlsx', fileName: 'חצאית - גרסה 1 - ייצור' });
+    expect(exportVersion).toHaveBeenCalledWith(version(1).id, { kind: 'sample', format: 'pdf', fileName: 'חצאית' });
   });
 });

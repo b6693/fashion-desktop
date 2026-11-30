@@ -1,8 +1,8 @@
 import type { Uuid } from '../../shared/ids';
 import type { IsoDate, IsoDateTime } from '../../shared/time';
-import { cleanText, oneOf, optionalDate, optionalText, type FieldErrors } from '../common/validation';
+import { cleanText, oneOf, optionalDate, optionalMonth, optionalText, type FieldErrors } from '../common/validation';
 
-// Charges [SYS §22, BP §23]; docs/03-data-model.md §23; BR-21, D-12, D-22.
+// Charges [SYS §22, BP §23]; docs/03-data-model.md §23; BR-21, D-12, D-22, D-42.
 
 export const BILLING_STAGES = ['model_sample', 'corrections_done', 'final_delivery', 'other'] as const;
 export type BillingStage = (typeof BILLING_STAGES)[number];
@@ -14,12 +14,16 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const CURRENCIES = ['ILS', 'USD'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
+/** D-42: the month a monthly charge covers, YYYY-MM. */
+export type BillingMonth = string;
+
 export interface Payment {
   readonly id: Uuid;
   readonly clientId: Uuid;
   readonly seasonId: Uuid | null;
   readonly modelId: Uuid | null;
   readonly billingStage: BillingStage;
+  readonly billingMonth: BillingMonth | null;
   /** Agorot / cents – whole numbers only, so sums are exact. */
   readonly amountMinor: number;
   readonly currency: Currency;
@@ -42,6 +46,8 @@ export interface PaymentInput {
   readonly seasonId?: string | null;
   readonly modelId?: string | null;
   readonly billingStage: string;
+  /** YYYY-MM (D-42). */
+  readonly billingMonth?: string | null;
   /** In shekels / dollars, e.g. 1250.5. */
   readonly amount: number | null;
   readonly currency?: string | null;
@@ -59,6 +65,7 @@ export interface PaymentFields {
   readonly seasonId: string | null;
   readonly modelId: string | null;
   readonly billingStage: BillingStage;
+  readonly billingMonth: BillingMonth | null;
   readonly amountMinor: number;
   readonly currency: Currency;
   readonly chargeDate: IsoDate | null;
@@ -110,6 +117,7 @@ export const validatePaymentInput = (input: PaymentInput): { fields: PaymentFiel
     seasonId: cleanText(input.seasonId),
     modelId: cleanText(input.modelId),
     billingStage: oneOf(errors, 'billingStage', billingStage, BILLING_STAGES, 'model_sample'),
+    billingMonth: optionalMonth(errors, 'billingMonth', input.billingMonth),
     amountMinor,
     currency: oneOf(errors, 'currency', input.currency, CURRENCIES, 'ILS'),
     chargeDate,

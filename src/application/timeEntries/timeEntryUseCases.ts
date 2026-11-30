@@ -68,6 +68,20 @@ export const makeTimeEntryUseCases = ({ uow, clock, ids, logger }: TimeEntryDeps
 
     active: () => run('timeEntries.active', () => uow.run((repos) => repos.timeEntries.getActive())),
 
+    totals: (range) =>
+      run('timeEntries.totals', () =>
+        uow.run(async (repos) => {
+          if (range.from !== null && range.to !== null && range.to <= range.from) throw validationFailed({ to: 'end_before_start' });
+          const byModel: Record<string, number> = {};
+          const byClient: Record<string, number> = {};
+          for (const total of await repos.timeEntries.totalsByModel(range)) {
+            byModel[total.modelId] = total.minutes;
+            byClient[total.clientId] = (byClient[total.clientId] ?? 0) + total.minutes;
+          }
+          return { byModel, byClient };
+        }),
+      ),
+
     start: (modelId, options = {}) =>
       run('timeEntries.start', () =>
         uow.run(async (repos) => {

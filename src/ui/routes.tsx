@@ -72,10 +72,8 @@ export const mainNav: readonly NavItem[] = [
   { path: routes.backup(), label: he.nav.backup },
 ];
 
-export const systemNav: readonly NavItem[] = [
-  { path: routes.healthCheck(), label: he.nav.healthCheck },
-  { path: routes.about(), label: he.nav.about },
-];
+/** "System" in the menu: about only. The health check (stage 0, temporary) is not in the menu (2026-11-25). */
+export const systemNav: readonly NavItem[] = [{ path: routes.about(), label: he.nav.about }];
 
 export const appRoutes: RouteObject[] = [
   {

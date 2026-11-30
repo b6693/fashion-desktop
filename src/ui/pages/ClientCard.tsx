@@ -6,12 +6,14 @@ import { ConfirmDialog } from '../components/Dialog';
 import { ActionError, EmptyView, ErrorView, LoadingView } from '../components/StatusViews';
 import { useToast } from '../components/Toast';
 import { ClientFormDialog } from '../features/clients/ClientFormDialog';
-import { clientStatusLabel } from '../features/labels';
+import { billingTypeLabel, clientStatusLabel } from '../features/labels';
 import { ModelsTable } from '../features/models/ModelsTable';
+import { PaymentsPanel } from '../features/payments/PaymentsPanel';
 import { SeasonFormDialog } from '../features/seasons/SeasonFormDialog';
 import { SeasonsTable } from '../features/seasons/SeasonsTable';
 import { he } from '../i18n/he';
 import { errorMessage } from '../lib/errorMessages';
+import { currentMonth } from '../lib/format';
 import { loadAll } from '../lib/loadAll';
 import { useAsyncResult } from '../lib/useAsyncResult';
 import { useSubmit } from '../lib/useSubmit';
@@ -21,7 +23,7 @@ import { useUseCases } from '../ServicesProvider';
 const t = he.clients;
 const RECENT_MODELS = 5;
 
-/** Client card (docs/02-ui-spec.md §3) with its seasons (§4) and a short model list. */
+/** Client card (docs/02-ui-spec.md §3) with its seasons (§4), a short model list and all its charges (D-42). */
 export const ClientCardPage = () => {
   const { clientId = '' } = useParams();
   const useCases = useUseCases();
@@ -82,6 +84,8 @@ export const ClientCardPage = () => {
       <dl className="details">
         <dt>{t.fields.status}</dt>
         <dd>{clientStatusLabel(client.status)}</dd>
+        <dt>{t.fields.billingType}</dt>
+        <dd>{billingTypeLabel(client.billingType)}</dd>
         <dt>{t.fields.contactName}</dt>
         <dd>{client.contactName ?? he.app.none}</dd>
         <dt>{t.fields.phone}</dt>
@@ -117,7 +121,18 @@ export const ClientCardPage = () => {
       </div>
       {models.length === 0 ? <EmptyView message={he.models.empty} /> : <ModelsTable models={models.slice(0, RECENT_MODELS)} showClient={false} />}
 
-      <p className="muted">{t.paymentsLater}</p>
+      <h2>{t.paymentsTitle}</h2>
+      <PaymentsPanel
+        filter={{ clientId: client.id }}
+        context={{
+          clientId: client.id,
+          clientFixed: true,
+          // D-42: a monthly charge has no model, stage "other", and the month it covers.
+          ...(client.billingType === 'monthly' ? { billingStage: 'other', billingMonth: currentMonth() } : {}),
+        }}
+        refs="seasonModel"
+        emptyMessage={he.payments.emptyClient}
+      />
 
       {dialog === 'edit' && (
         <ClientFormDialog

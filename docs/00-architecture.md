@@ -73,13 +73,14 @@ UnitOfWork.run<T>(work: (repos: Repositories) => Promise<T>): Promise<T>
 
 כל ה-repositories שמתקבלים בתוך `work` פועלים באותו transaction. חריגה → rollback.
 
-**שירותי מערכת** (`src/ports/services/`): `FileService`, `ExternalApplicationService`, `BackupService`, `RestoreService`, `ExportService`, `ImportService`, `DialogService`, `AppSettingsService`, וכן `Clock`, `IdGenerator`, `Logger`.
+**שירותי מערכת** (`src/ports/services/`): `FileService`, `ExternalApplicationService`, `BackupService`, `RestoreService`, `ExportService`, `ImportService`, `ClipboardService` (D-43), `DialogService`, `AppSettingsService`, וכן `Clock`, `IdGenerator`, `Logger`.
 
 **RuntimeCapabilities** – אובייקט קריאה בלבד שה-UI מקבל:
 
 ```
 canOpenLocalFile, canOpenLocalFolder, canPickLocalFile, canPickLocalFolder,
-canCopyIntoWorkspace, canBackupLocally, canRestoreLocally, canExportFile
+canCopyIntoWorkspace, canBackupLocally, canRestoreLocally, canExportFile,
+canImportFile, canCopyToClipboard
 ```
 
 ב-MVP כולם `true`. מימוש עתידי לדפדפן יחזיר את מה שזמין.
@@ -93,6 +94,7 @@ canCopyIntoWorkspace, canBackupLocally, canRestoreLocally, canExportFile
 **tauri** – כל ה-imports מ-`@tauri-apps/*`:
 - `TauriSqlExecutor` – מממש `SqlExecutor` מעל גשר ה-SQLite (D-40).
 - `TauriFileService`, `TauriExternalApplicationService`, `TauriDialogService`, `TauriBackupService`, `TauriRestoreService`, `TauriExportService`, `TauriImportService`, `TauriAppSettingsService`.
+- `WebViewClipboardService` – לוח המערכת דרך ה-WebView (`navigator.clipboard`, ללא חבילה; D-43). אינו מייבא `@tauri-apps/*`; מימוש Web עתידי יכול להשתמש באותו API.
 - `createLocalServices()` – מרכיב את כל המימושים המקומיים, מריץ migrations בהפעלה, ומחזיר `{ useCases, capabilities }`.
 
 ### 3.5 ui

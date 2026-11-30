@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ExportFormat } from '../domain/export/exportTable';
+import { EXPORT_NOTES, type ExportFormat } from '../domain/export/exportTable';
 import type { Repositories } from '../ports/UnitOfWork';
+import type { ClipboardContent, ClipboardService } from '../ports/services/ClipboardService';
 import type { ExportService } from '../ports/services/ExportService';
 import { createUseCases } from './createUseCases';
 import { FakeClock, InMemoryUnitOfWork, SequentialIds, fakeDiagnostics, silentLogger } from './testing/fakes';
@@ -20,9 +21,17 @@ class RecordingExport implements ExportService {
   }
 }
 
+class RecordingClipboard implements ClipboardService {
+  written: ClipboardContent[] = [];
+  async write(content: ClipboardContent) {
+    this.written.push(content);
+  }
+}
+
 const seed = async (uow: InMemoryUnitOfWork = new InMemoryUnitOfWork()) => {
   const clock = new FakeClock('2026-11-02T08:00:00.000Z');
   const exportService = new RecordingExport();
+  const clipboardService = new RecordingClipboard();
   const useCases = createUseCases({
     uow,
     clock,
@@ -31,6 +40,7 @@ const seed = async (uow: InMemoryUnitOfWork = new InMemoryUnitOfWork()) => {
     logger: silentLogger,
     appInfo: { name: 'MiddaTova', version: '0.1.0' },
     exportService,
+    clipboardService,
   });
   const sarafan = value(await useCases.modelTypes.create('סרפן'));
   const client = value(await useCases.clients.create({ name: 'לקוחה א' }));
@@ -57,7 +67,7 @@ const seed = async (uow: InMemoryUnitOfWork = new InMemoryUnitOfWork()) => {
     if (!cell) throw new Error(`no cell ${label}`);
     return cell;
   };
-  return { uow, clock, useCases, exportService, id, model, a, b, cellOf };
+  return { uow, clock, useCases, exportService, clipboardService, id, model, a, b, cellOf, sarafan, client, winter };
 };
 
 describe('create a version (BR-13, AT-14)', () => {
@@ -324,5 +334,59 @@ describe('export (D-11, AT-17A)', () => {
       text: 'שש',
     });
     expect(value(await useCases.versions.export(v1.id, { kind: 'sample', format: 'xlsx', fileName: 'x' }))).toEqual({ saved: true });
+  });
+});
+
+describe('copying the table for the product file (D-43)', () => {
+  const texts = (svg: string) => [...svg.matchAll(/>([^<]+)<\/text>/g)].map((m) => m[1]);
+
+  it('a version: sample = the base size column, production = every size; SVG and HTML in the export layout', async () => {
+    const { useCases, model, clipboardService } = await seed();
+    const v1 = value(await useCases.versions.create(model.id, { status: 'sent_for_sample' }));
+
+    expect(value(await useCases.versions.copyTable(v1.id, 'sample'))).toBeNull();
+    expect(value(await useCases.versions.copyTable(v1.id, 'production'))).toBeNull();
+
+    const [sample, production] = clipboardService.written;
+    expect(texts(sample?.text ?? '')).toEqual(['6', 'A', '68', 'B', '32']);
+    expect(texts(production?.text ?? '')).toEqual([...LABELS, 'A', '59', '62', '65', '68', '71', '74', '77', '80', 'B', '29', '30', '31', '32', '33', '34', '35', '36']);
+    expect(production?.html).toContain('<table dir="ltr"');
+  });
+
+  it('the working table: final values (a manual edit counts) and the current marks', async () => {
+    const { useCases, model, a, cellOf, clipboardService } = await seed();
+    const cell = await cellOf(a.id, '8');
+    value(await useCases.workingTable.editCell(cell.id, 75.5));
+    value(await useCases.workingTable.markCorrection(cell.id, { correctionType: 'factory_deviation', correctionNote: null }));
+
+    value(await useCases.workingTable.copyTable(model.id, 'production'));
+
+    const [copied] = clipboardService.written;
+    expect(texts(copied?.text ?? '')).toContain('75.5');
+    expect(copied?.text).toContain('fill="#C8C8C8"');
+    expect(copied?.html).toContain('bgcolor="#C8C8C8"');
+    // The note for the grey colour, as on the PDF; no yellow mark – no yellow note.
+    expect(texts(copied?.text ?? '')[0]).toBe(EXPORT_NOTES.factory_deviation);
+    expect(copied?.html).toContain(EXPORT_NOTES.factory_deviation);
+    expect(copied?.text).not.toContain(EXPORT_NOTES.professional_change);
+  });
+
+  it('a table never calculated has nothing to copy; without a clipboard copying is unavailable', async () => {
+    const uow = new InMemoryUnitOfWork();
+    const { useCases, id, sarafan, client, winter } = await seed(uow);
+    const empty = value(
+      await useCases.models.create({ clientId: client.id, seasonId: winter.id, name: 'ריק', modelTypeId: sarafan.id, sizeIds: [id('6')], baseSizeId: id('6') }),
+    );
+    expect(failure(await useCases.workingTable.copyTable(empty.id, 'production')).details).toEqual({ reason: 'table_copy_empty' });
+
+    const withoutClipboard = createUseCases({
+      uow,
+      clock: new FakeClock(),
+      diagnostics: fakeDiagnostics(),
+      ids: new SequentialIds(),
+      logger: silentLogger,
+      appInfo: { name: 'MiddaTova', version: '0.1.0' },
+    });
+    expect(failure(await withoutClipboard.workingTable.copyTable(empty.id, 'production')).code).toBe('CAPABILITY_UNAVAILABLE');
   });
 });

@@ -33,24 +33,56 @@ export interface ExportTable {
   readonly rows: readonly ExportRow[];
 }
 
-export const buildExportTable = (values: readonly VersionValue[], baseSizeId: string, kind: ExportKind): ExportTable => {
-  const chosen = kind === 'sample' ? values.filter((v) => v.sizeId === baseSizeId) : values;
-  const sizes = [...new Map(chosen.map((v) => [v.sizeId, v])).values()].sort((a, b) => a.sizeSortOrder - b.sizeSortOrder);
-  const parameters = [...new Map(chosen.map((v) => [v.sourceModelParameterId, v])).values()].sort(
-    (a, b) => a.parameterSortOrder - b.parameterSortOrder,
-  );
-  const byKey = new Map(chosen.map((v) => [`${v.sourceModelParameterId}|${v.sizeId}`, v]));
+/** A table given as ordered sizes and parameters and its values – a version or the working table (D-43). */
+export interface ExportGrid {
+  /** Columns, smallest size first. */
+  readonly sizes: readonly { readonly id: string; readonly label: string }[];
+  /** Rows, in parameter order. */
+  readonly parameters: readonly { readonly id: string; readonly letter: string }[];
+  readonly values: readonly {
+    readonly parameterId: string;
+    readonly sizeId: string;
+    readonly value: number;
+    readonly correctionType: CorrectionType | null;
+  }[];
+}
+
+/** The export layout of a grid; "sample" keeps the base size column only. A missing value is an empty cell. */
+export const buildGridExportTable = (grid: ExportGrid, baseSizeId: string | null, kind: ExportKind): ExportTable => {
+  const sizes = kind === 'sample' ? grid.sizes.filter((s) => s.id === baseSizeId) : grid.sizes;
+  const byKey = new Map(grid.values.map((v) => [`${v.parameterId}|${v.sizeId}`, v]));
   return {
-    sizes: sizes.map((s) => s.sizeLabel),
-    rows: parameters.map((p) => {
+    sizes: sizes.map((s) => s.label),
+    rows: grid.parameters.map((p) => {
       const cells = sizes.map((s) => {
-        const v = byKey.get(`${p.sourceModelParameterId}|${s.sizeId}`);
+        const v = byKey.get(`${p.id}|${s.id}`);
         return v ? { value: roundForDisplay(v.value), text: formatMeasurement(v.value), correctionType: v.correctionType } : null;
       });
       return { letter: p.letter, mark: rowMark(cells), cells };
     }),
   };
 };
+
+/** A version export: the sizes and parameters that have values, in their order at creation. */
+export const buildExportTable = (values: readonly VersionValue[], baseSizeId: string, kind: ExportKind): ExportTable => {
+  const chosen = kind === 'sample' ? values.filter((v) => v.sizeId === baseSizeId) : values;
+  const sizes = [...new Map(chosen.map((v) => [v.sizeId, v])).values()].sort((a, b) => a.sizeSortOrder - b.sizeSortOrder);
+  const parameters = [...new Map(chosen.map((v) => [v.sourceModelParameterId, v])).values()].sort(
+    (a, b) => a.parameterSortOrder - b.parameterSortOrder,
+  );
+  return buildGridExportTable(
+    {
+      sizes: sizes.map((s) => ({ id: s.sizeId, label: s.sizeLabel })),
+      parameters: parameters.map((p) => ({ id: p.sourceModelParameterId, letter: p.letter })),
+      values: chosen.map((v) => ({ parameterId: v.sourceModelParameterId, sizeId: v.sizeId, value: v.value, correctionType: v.correctionType })),
+    },
+    baseSizeId,
+    'production',
+  );
+};
+
+/** Nothing to put on paper: no size column or no row. */
+export const isEmptyExport = (table: ExportTable): boolean => table.rows.length === 0 || table.sizes.length === 0;
 
 /** A row with a marked cell is coloured whole; yellow (our change) wins over grey. */
 export const rowMark = (cells: readonly (ExportCell | null)[]): CorrectionType | null => {

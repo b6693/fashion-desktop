@@ -7,6 +7,10 @@ import { oneOf, optionalText, requireText, type FieldErrors } from '../common/va
 export const CLIENT_STATUSES = ['active', 'inactive'] as const;
 export type ClientStatus = (typeof CLIENT_STATUSES)[number];
 
+/** D-42: some clients pay a monthly charge instead of charges per model. */
+export const BILLING_TYPES = ['per_model', 'monthly'] as const;
+export type BillingType = (typeof BILLING_TYPES)[number];
+
 export interface Client {
   readonly id: Uuid;
   readonly name: string;
@@ -15,6 +19,7 @@ export interface Client {
   readonly email: string | null;
   readonly notes: string | null;
   readonly status: ClientStatus;
+  readonly billingType: BillingType;
   readonly createdAt: IsoDateTime;
   readonly updatedAt: IsoDateTime;
 }
@@ -27,9 +32,10 @@ export interface ClientInput {
   readonly email?: string | null;
   readonly notes?: string | null;
   readonly status?: ClientStatus;
+  readonly billingType?: BillingType;
 }
 
-export type ClientFields = Pick<Client, 'name' | 'contactName' | 'phone' | 'email' | 'notes' | 'status'>;
+export type ClientFields = Pick<Client, 'name' | 'contactName' | 'phone' | 'email' | 'notes' | 'status' | 'billingType'>;
 
 export const CLIENT_LIMITS = { name: 200, contactName: 200, phone: 50, email: 200, notes: 5000 } as const;
 
@@ -46,6 +52,7 @@ export const validateClientInput = (input: ClientInput): { fields: ClientFields;
     email: optionalText(errors, 'email', input.email, CLIENT_LIMITS.email),
     notes: optionalText(errors, 'notes', input.notes, CLIENT_LIMITS.notes),
     status: oneOf(errors, 'status', input.status, CLIENT_STATUSES, 'active'),
+    billingType: oneOf(errors, 'billingType', input.billingType, BILLING_TYPES, 'per_model'),
   };
   if (fields.email !== null && errors['email'] === undefined && !EMAIL.test(fields.email)) errors['email'] = 'invalid_email';
   if (fields.phone !== null && errors['phone'] === undefined && !PHONE.test(fields.phone)) errors['phone'] = 'invalid_phone';

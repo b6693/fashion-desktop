@@ -73,6 +73,35 @@ describe('timer (D-21, AT-19)', () => {
   });
 });
 
+describe('hours per model and per client in a period (D-44)', () => {
+  it('finished entries started in [from, to) are summed per model and per client; the running timer is not counted', async () => {
+    const { useCases, model, other } = await seed();
+    const other2 = value(await useCases.clients.create({ name: 'אורדמן' }));
+    const season2 = value(await useCases.seasons.create(other2.id, { name: 'חורף' }));
+    const otherClientModel = value(
+      await useCases.models.create({ clientId: other2.id, seasonId: season2.id, name: 'חצאית', modelTypeId: model.modelTypeId, sizeIds: [model.baseSizeId ?? ''], baseSizeId: model.baseSizeId ?? '' }),
+    );
+    value(await useCases.timeEntries.create(model.id, { startedAt: at('09:00'), endedAt: at('10:30') }));
+    value(await useCases.timeEntries.create(model.id, { startedAt: '2026-10-31T21:00:00.000Z', endedAt: '2026-10-31T22:00:00.000Z' }));
+    value(await useCases.timeEntries.create(other.id, { startedAt: at('11:00'), endedAt: at('11:45') }));
+    value(await useCases.timeEntries.create(otherClientModel.id, { startedAt: at('12:00'), endedAt: at('12:20') }));
+    value(await useCases.timeEntries.start(otherClientModel.id));
+
+    const november = { from: '2026-11-01T00:00:00.000Z' as IsoDateTime, to: '2026-12-01T00:00:00.000Z' as IsoDateTime };
+    expect(value(await useCases.timeEntries.totals(november))).toEqual({
+      byModel: { [model.id]: 90, [other.id]: 45, [otherClientModel.id]: 20 },
+      byClient: { [model.clientId]: 135, [other2.id]: 20 },
+    });
+    expect(value(await useCases.timeEntries.totals({ from: null, to: null })).byModel[model.id]).toBe(150);
+    expect(value(await useCases.timeEntries.totals({ from: null, to: november.from })).byClient).toEqual({ [model.clientId]: 60 });
+  });
+
+  it('a range that ends before it starts is refused', async () => {
+    const { useCases } = await seed();
+    expect(failure(await useCases.timeEntries.totals({ from: at('10:00'), to: at('09:00') })).details).toEqual({ to: 'end_before_start' });
+  });
+});
+
 describe('manual entries (D-21)', () => {
   it('add, edit and delete; a manual entry needs an end; the end is not before the start', async () => {
     const { useCases, model } = await seed();

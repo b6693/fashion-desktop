@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PaymentItem, PaymentList } from '../../application/UseCases';
@@ -11,6 +11,7 @@ import { err, ok } from '../../shared/Result';
 import type { IsoDate, IsoDateTime } from '../../shared/time';
 import { formatMoney } from '../features/labels';
 import { he } from '../i18n/he';
+import { currentMonth, formatMonth } from '../lib/format';
 import { mockUseCases, renderApp, type UseCaseOverrides } from '../testing/renderApp';
 
 // Stage 8א screens with mocked use cases: payments screen, model payments tab, dashboard
@@ -29,6 +30,7 @@ const payment = (n: number, extra: Partial<PaymentItem> = {}): PaymentItem => ({
   seasonId: model.seasonId,
   modelId: model.id,
   billingStage: 'model_sample',
+  billingMonth: null,
   amountMinor: 125050,
   currency: 'ILS',
   chargeDate: '2026-11-01' as IsoDate,
@@ -150,6 +152,93 @@ describe('model payments tab (docs/02 §8.11)', () => {
     const dialog = screen.getByRole('dialog', { name: t.newPayment });
     expect(within(dialog).getByLabelText(new RegExp(`^${t.fields.clientId}`))).toBeDisabled();
     expect(within(dialog).getByLabelText(new RegExp(`^${t.fields.modelId}`))).toBeDisabled();
+  });
+});
+
+describe('monthly charges (D-42)', () => {
+  const monthly = { ...client, billingType: 'monthly', seasonCount: 0, modelCount: 0, openModelCount: 0 } as ClientSummary;
+  const perModel = { ...monthly, billingType: 'per_model' } as ClientSummary;
+  const clientCard = (c: ClientSummary, payments: NonNullable<UseCaseOverrides['payments']>, clients: NonNullable<UseCaseOverrides['clients']> = {}) =>
+    mockUseCases({
+      payments,
+      clients: { get: vi.fn(async () => ok(c)), list: vi.fn(async () => ok([c])), ...clients },
+      seasons: { listByClient: vi.fn(async () => ok([])) },
+      models: { list: vi.fn(async () => ok([model])) },
+    });
+  const monthlyCharge = payment(5, { seasonId: null, modelId: null, seasonName: null, modelName: null, billingStage: 'other', billingMonth: '2026-11' });
+
+  it('the client card lists all the client charges, with the month column', async () => {
+    const list = vi.fn(async () => ok(listOf([monthlyCharge, payment(1)])));
+    renderApp(`/clients/${client.id}`, clientCard(monthly, { list }));
+
+    expect(await screen.findByRole('heading', { name: he.clients.paymentsTitle })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: t.columns.month })).toBeInTheDocument();
+    expect(list).toHaveBeenCalledWith({ clientId: client.id, view: 'all' });
+    expect(screen.queryByRole('columnheader', { name: t.columns.client })).not.toBeInTheDocument();
+    const row = screen.getByText('11/2026').closest('tr') as HTMLElement;
+    expect(within(row).getByText(he.billingStage.other)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `${t.edit}: ארנסטר – ${he.billingStage.other} 11/2026` })).toBeInTheDocument();
+  });
+
+  it('a new charge on a monthly client card: client fixed, no model, stage "other" and this month filled in', async () => {
+    const create = vi.fn(async () => ok(monthlyCharge));
+    renderApp(`/clients/${client.id}`, clientCard(monthly, { list: vi.fn(async () => ok(listOf([]))), create }));
+
+    expect(await screen.findByText(t.emptyClient)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: t.newPayment }));
+    const dialog = screen.getByRole('dialog', { name: t.newPayment });
+    expect(within(dialog).getByLabelText(new RegExp(`^${t.fields.clientId}`))).toBeDisabled();
+    expect(within(dialog).getByLabelText(new RegExp(`^${t.fields.modelId}`))).toBeEnabled();
+    expect(within(dialog).getByLabelText(new RegExp(`^${t.fields.billingStage}`))).toHaveValue('other');
+    const month = within(dialog).getByLabelText(new RegExp(`^${t.fields.billingMonth}`));
+    expect(month).toHaveValue(currentMonth());
+    fireEvent.change(month, { target: { value: '2026-10' } });
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(`^${t.fields.amount}`)), '3000');
+    await userEvent.click(within(dialog).getByRole('button', { name: he.app.save }));
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ clientId: client.id, modelId: null, billingStage: 'other', billingMonth: '2026-10', amount: 3000 }));
+  });
+
+  it('a client billed per model: the new charge starts without stage or month', async () => {
+    renderApp(`/clients/${client.id}`, clientCard(perModel, { list: vi.fn(async () => ok(listOf([]))) }));
+
+    await userEvent.click(await screen.findByRole('button', { name: t.newPayment }));
+    const dialog = screen.getByRole('dialog', { name: t.newPayment });
+    expect(within(dialog).getByLabelText(new RegExp(`^${t.fields.billingStage}`))).toHaveValue('');
+    expect(within(dialog).getByLabelText(new RegExp(`^${t.fields.billingMonth}`))).toHaveValue('');
+  });
+
+  it('the client form saves the billing type, and the card shows it', async () => {
+    const update = vi.fn(async () => ok(monthly));
+    renderApp(`/clients/${client.id}`, clientCard(perModel, { list: vi.fn(async () => ok(listOf([]))) }, { update }));
+
+    expect(await screen.findByText(he.billingType.per_model)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: he.app.edit }));
+    const dialog = screen.getByRole('dialog', { name: he.clients.editClient });
+    await userEvent.selectOptions(within(dialog).getByLabelText(he.clients.fields.billingType), he.billingType.monthly);
+    await userEvent.click(within(dialog).getByRole('button', { name: he.app.save }));
+
+    expect(update).toHaveBeenCalledWith(client.id, expect.objectContaining({ billingType: 'monthly' }));
+  });
+
+  it('the payments tab of a monthly client model points to the client card; per model – no note', async () => {
+    const list = vi.fn(async () => ok(listOf([])));
+    const { unmount } = renderApp(`/models/${model.id}?tab=payments`, mockUseCases({ payments: { list }, models: { get: vi.fn(async () => ok(model)) }, clients: { get: vi.fn(async () => ok(monthly)) } }));
+
+    expect(await screen.findByText(t.monthlyClient)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: t.toClientCard })).toHaveAttribute('href', `/clients/${client.id}`);
+    expect(screen.getByRole('button', { name: t.newPayment })).toBeInTheDocument();
+    unmount();
+
+    renderApp(`/models/${model.id}?tab=payments`, mockUseCases({ payments: { list }, models: { get: vi.fn(async () => ok(model)) }, clients: { get: vi.fn(async () => ok(perModel)) } }));
+    expect(await screen.findByText(t.emptyModel)).toBeInTheDocument();
+    expect(screen.queryByText(t.monthlyClient)).not.toBeInTheDocument();
+  });
+
+  it('months are shown as MM/yyyy', () => {
+    expect(formatMonth('2026-11')).toBe('11/2026');
+    expect(formatMonth(null)).toBe('');
+    expect(currentMonth(new Date(2026, 0, 31))).toBe('2026-01');
   });
 });
 

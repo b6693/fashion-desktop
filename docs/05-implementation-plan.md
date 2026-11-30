@@ -183,7 +183,13 @@ src/ui/features/<x>/, src/ui/pages/
 - **8ב – דיווחי זמן:** `0010_time_entries.sql`; `src/domain/timeEntries/TimeEntry.ts`; `TimeEntryRepository` + מימוש; use cases `timeEntries.{list,active,start,stop,create,update,delete}`; טיימר יחיד (D-21), עריכה ידנית, סוגי עבודה (D-25); לשונית דיווחי זמן, כפתור טיימר בכותרת הדגם, טיימר פעיל וממתינים ב-Dashboard.
 - **8ג – תיקי מוצר:** `0011_product_files.sql` (product_files, product_file_models, product_file_files); `src/domain/productFiles/ProductFile.ts`; `ProductFileRepository` + מימוש; use cases `productFiles.{list,get,create,update,delete,forModel,addModel,removeModel,moveModel,linkFolder,openFolder,attachFile,openFile,unlinkFile}`; תיק מוצר, דגמים בתיק (D-06), תיקייה וקובצי PDF מקושרים (D-09); מסך תיקי מוצר (פריט בתפריט), כרטיס תיק, לשונית תיק מוצר.
 
-**תלויות:** שלבים 1, 7. החלטות (הוכרעו): D-06, D-12, D-21, D-22, D-25. חבילות: אין.
+**תוספת (2026-11-30, D-43 – העתקת טבלה לתיק המוצר, משלים את שלב 5):** `src/domain/export/clipboard.ts` (SVG + HTML במבנה הייצוא); `ClipboardService` + `WebViewClipboardService` (ללא חבילה); capability `canCopyToClipboard`; use cases `versions.copyTable`, `workingTable.copyTable`; כפתורי "העתק לסמפל" / "העתק לייצור" ו-Ctrl+C בטבלת הגרסה ובטבלת העבודה.
+
+**תוספת 8ב (2026-11-30, D-44 – שעות עבודה):** `TimeEntryRepository.totalsByModel` (סכום דיווחים שהסתיימו בטווח, לפי דגם ולקוחה); use case `timeEntries.totals`; בחירת תקופה ועמודת "שעות" ברשימת הלקוחות וברשימת הדגמים.
+
+**תוספת 8א (2026-11-30, D-42 – חיוב חודשי):** `0013_monthly_billing.sql` (`clients.billing_type`, `payments.billing_month`); סוג חיוב בטופס הלקוחה; תשלומים בכרטיס הלקוחה; שדה ועמודת חודש בחיוב; הפניה ללקוחה בלשונית התשלומים של דגם של לקוחה חודשית.
+
+**תלויות:** שלבים 1, 7. החלטות (הוכרעו): D-06, D-12, D-21, D-22, D-25, D-42. חבילות: אין.
 
 **בדיקות:** FK מורכבים לחיוב; שולם מחייב תאריך; טיימר פעיל יחיד (לפי D-21) ושרידות לאחר הפעלה מחדש; חישוב משך עם `Clock` מדומה; קישור דגם לתיק; AT-19.
 

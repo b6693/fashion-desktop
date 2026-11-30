@@ -5,7 +5,7 @@ import { FakeWorkspace } from '../../../application/testing/fakeWorkspace';
 import { FakeClock, SequentialIds, silentLogger } from '../../../application/testing/fakes';
 import { value } from '../../../application/testing/setupUseCases';
 import { readSchemaVersion, runMigrations } from './migrate';
-import { MIGRATIONS } from './migrations';
+import { LATEST_SCHEMA_VERSION, MIGRATIONS } from './migrations';
 import { openDatabase } from './openDatabase';
 import { NodeSqlExecutor } from './testing/NodeSqlExecutor';
 import { createTempDatabase, testLogger, type TempDatabase } from './testing/tempDatabase';
@@ -50,7 +50,7 @@ describe('stage 9א on SQLite', () => {
     const older = new NodeSqlExecutor(join(db.path, '..', 'older.db'));
     await runMigrations(older, MIGRATIONS.slice(0, 11), testLogger);
     await runMigrations(older, MIGRATIONS, testLogger, hook);
-    expect(hook).toHaveBeenCalledWith(11, 12);
+    expect(hook).toHaveBeenCalledWith(11, LATEST_SCHEMA_VERSION);
     // A failed backup stops the migration: the schema stays as it was.
     const another = new NodeSqlExecutor(join(db.path, '..', 'another.db'));
     await runMigrations(another, MIGRATIONS.slice(0, 11), testLogger);

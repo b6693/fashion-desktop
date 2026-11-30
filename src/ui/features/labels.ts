@@ -1,4 +1,4 @@
-import { CLIENT_STATUSES, type ClientStatus } from '../../domain/clients/Client';
+import { BILLING_TYPES, CLIENT_STATUSES, type BillingType, type ClientStatus } from '../../domain/clients/Client';
 import { CORRECTION_TYPES, type CorrectionType } from '../../domain/corrections/Correction';
 import { VERSION_STATUSES, type VersionStatus } from '../../domain/versions/Version';
 import { MASTER_STATUSES, type MasterStatus } from '../../domain/masterModels/MasterModel';
@@ -13,6 +13,7 @@ import type { SelectOption } from '../components/FormFields';
 import { he } from '../i18n/he';
 
 export const clientStatusLabel = (status: ClientStatus): string => he.clientStatus[status];
+export const billingTypeLabel = (type: BillingType): string => he.billingType[type];
 export const seasonStatusLabel = (status: SeasonStatus): string => he.seasonStatus[status];
 export const modelStatusLabel = (status: ModelStatus): string => he.modelStatus[status];
 export const sizeTypeLabel = (type: SizeType): string => he.sizeType[type];
@@ -37,6 +38,7 @@ export const correctionTypeLabel = (type: CorrectionType): string => he.correcti
 export const modelSizeSourceLabel = (source: ModelSizeSource | null): string => (source ? he.modelSizeSource[source] : he.app.none);
 
 export const clientStatusOptions: readonly SelectOption[] = CLIENT_STATUSES.map((s) => ({ value: s, label: clientStatusLabel(s) }));
+export const billingTypeOptions: readonly SelectOption[] = BILLING_TYPES.map((b) => ({ value: b, label: billingTypeLabel(b) }));
 export const seasonStatusOptions: readonly SelectOption[] = SEASON_STATUSES.map((s) => ({ value: s, label: seasonStatusLabel(s) }));
 export const modelStatusOptions: readonly SelectOption[] = MODEL_STATUSES.map((s) => ({ value: s, label: modelStatusLabel(s) }));
 export const versionStatusOptions: readonly SelectOption[] = VERSION_STATUSES.map((s) => ({ value: s, label: versionStatusLabel(s) }));

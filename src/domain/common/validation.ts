@@ -72,6 +72,17 @@ export const isIsoDate = (value: string): boolean => {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 };
 
+const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** YYYY-MM with a month 01–12. */
+export const isIsoMonth = (value: string): boolean => ISO_MONTH.test(value);
+
+export const optionalMonth = (errors: FieldErrors, field: string, value: string | null | undefined): string | null => {
+  const text = cleanText(value);
+  if (text !== null && !isIsoMonth(text)) errors[field] = 'invalid_date';
+  return text;
+};
+
 export const optionalDate = (errors: FieldErrors, field: string, value: string | null | undefined): string | null => {
   const text = cleanText(value);
   if (text !== null && !isIsoDate(text)) errors[field] = 'invalid_date';

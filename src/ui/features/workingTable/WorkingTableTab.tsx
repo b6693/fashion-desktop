@@ -17,6 +17,7 @@ import { CorrectionLegend } from '../corrections/CorrectionLegend';
 import { fill } from '../labels';
 import { CreateVersionDialog } from '../versions/CreateVersionDialog';
 import { CalculationReport } from './CalculationReport';
+import { TableCopy } from '../tableCopy/TableCopy';
 import { WorkingTableGrid } from './WorkingTableGrid';
 
 const t = he.workingTable;
@@ -124,13 +125,15 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
       ) : (
         <>
           {view.missingCells > 0 && <p className="notice">{fill(t.notUpToDate, { count: view.missingCells })}</p>}
-          <WorkingTableGrid
-            view={view}
-            busy={action.submitting}
-            onEdit={(cell, value) => change(() => useCases.workingTable.editCell(cell.id, value), t.edited)}
-            onRevert={(cell) => change(() => useCases.workingTable.revertCell(cell.id), t.reverted)}
-            onSelect={(cell) => setSelectedId(cell?.id ?? null)}
-          />
+          <TableCopy copy={(kind) => useCases.workingTable.copyTable(modelId, kind)}>
+            <WorkingTableGrid
+              view={view}
+              busy={action.submitting}
+              onEdit={(cell, value) => change(() => useCases.workingTable.editCell(cell.id, value), t.edited)}
+              onRevert={(cell) => change(() => useCases.workingTable.revertCell(cell.id), t.reverted)}
+              onSelect={(cell) => setSelectedId(cell?.id ?? null)}
+            />
+          </TableCopy>
           <CorrectionLegend />
         </>
       )}

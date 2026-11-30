@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { BaseTablePreview, ImportTarget } from '../../application/UseCases';
+import { deriveGrading } from '../../domain/import/deriveGrading';
 import { ActionError } from '../components/StatusViews';
 import { useToast } from '../components/Toast';
 import { ImportMasterFields, type ImportMasterValues } from '../features/import/ImportMasterFields';
@@ -116,6 +117,12 @@ export const ImportBaseTablePage = () => {
   };
 
   const ruleError = saving.error && Object.keys(fieldErrorMessages(saving.error)).length === 0 ? saving.error : null;
+  // An active master needs a method for every parameter; a missing value is not filled in (BR-23, 2026-11-25),
+  // so the hint names the sizes without a value and the two ways out.
+  const missingSizes =
+    ruleError?.details?.['reason'] === 'master_parameters_without_method' && preview && choices
+      ? [...new Set(deriveGrading(preview.table, toImportChoices(preview.table, choices)).parameters.flatMap((p) => p.missing))]
+      : [];
 
   return (
     <section>
@@ -181,6 +188,7 @@ export const ImportBaseTablePage = () => {
             <p className="form-error" role="alert">
               {ruleError.code === 'VALIDATION_FAILED' ? errorMessage(ruleError) : t.failed}
             </p>
+            {missingSizes.length > 0 && <p className="field-hint">{fill(t.missingHint, { sizes: missingSizes.join(', ') })}</p>}
             {ruleError.code !== 'VALIDATION_FAILED' && <ActionError error={ruleError} />}
           </>
         )}

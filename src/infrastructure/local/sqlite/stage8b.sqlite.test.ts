@@ -5,11 +5,13 @@ import { failure, value } from '../../../application/testing/setupUseCases';
 import { openDatabase } from './openDatabase';
 import type { NodeSqlExecutor } from './testing/NodeSqlExecutor';
 import { createTempDatabase, testLogger, type TempDatabase } from './testing/tempDatabase';
+import type { IsoDateTime } from '../../../shared/time';
 
 // Stage 8ב against a real SQLite file (node:sqlite): the running timer survives closing the program, the
 // database allows one running timer only, CHECK constraints, RESTRICT (BR-22, D-21).
 
 const SARAFAN = '5d0f7a3e-1c2b-4e6a-9f10-000000000101'; // seeded by 0002
+const utc = (value: string) => value as IsoDateTime;
 
 describe('stage 8ב on SQLite', () => {
   let db: TempDatabase;
@@ -56,5 +58,25 @@ describe('stage 8ב on SQLite', () => {
     await expect(insert('d', T, 'knitting')).rejects.toThrow();
     expect(failure(await reopened.models.delete(model.id)).details).toMatchObject({ reason: 'model_has_time_entries' });
     await expect(raw.execute('DELETE FROM models WHERE id = ?', [model.id])).rejects.toThrow();
+  });
+
+  it('D-44: hours per model and per client in a period – finished entries by their start, the running timer left out', async () => {
+    const useCases = await open();
+    const client = value(await useCases.clients.create({ name: 'ארנסטר' }));
+    const season = value(await useCases.seasons.create(client.id, { name: 'קיץ 27 רוזס' }));
+    const size = value(await useCases.sizes.create({ label: '6', sizeType: 'numeric' }));
+    const create = async (name: string) =>
+      value(await useCases.models.create({ clientId: client.id, seasonId: season.id, name, modelTypeId: SARAFAN, sizeIds: [size.id], baseSizeId: size.id }));
+    const a = await create('נייסי');
+    const b = await create('גולף');
+    value(await useCases.timeEntries.create(a.id, { startedAt: '2026-11-14T10:00:00.000Z', endedAt: '2026-11-14T11:00:00.000Z' }));
+    value(await useCases.timeEntries.create(a.id, { startedAt: '2026-10-20T10:00:00.000Z', endedAt: '2026-10-20T10:30:00.000Z' }));
+    value(await useCases.timeEntries.create(b.id, { startedAt: '2026-11-30T23:59:00.000Z', endedAt: '2026-12-01T00:14:00.000Z' }));
+    value(await useCases.timeEntries.start(b.id));
+
+    const november = value(await useCases.timeEntries.totals({ from: utc('2026-11-01T00:00:00.000Z'), to: utc('2026-12-01T00:00:00.000Z') }));
+    expect(november).toEqual({ byModel: { [a.id]: 60, [b.id]: 15 }, byClient: { [client.id]: 75 } });
+    expect(value(await useCases.timeEntries.totals({ from: null, to: null })).byClient).toEqual({ [client.id]: 105 });
+    expect(value(await useCases.timeEntries.totals({ from: utc('2026-12-01T00:00:00.000Z'), to: null }))).toEqual({ byModel: {}, byClient: {} });
   });
 });

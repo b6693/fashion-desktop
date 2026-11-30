@@ -26,11 +26,12 @@ describe('application shell', () => {
       he.nav.payments,
       he.nav.settings,
       he.nav.backup,
-      he.nav.healthCheck,
       he.nav.about,
     ]) {
       expect(nav).toHaveTextContent(label);
     }
+    // "System" holds about only; the temporary health check is not in the menu (2026-11-25).
+    expect(nav).not.toHaveTextContent(he.nav.healthCheck);
   });
 
   it('every screen in the menu is built – the backup screen opens (stage 9)', async () => {

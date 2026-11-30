@@ -156,6 +156,30 @@ describe('charges (BR-21)', () => {
   });
 });
 
+describe('monthly charges (D-42)', () => {
+  it('a monthly client is charged without a model, at stage "other", with the month it covers; the month can be cleared', async () => {
+    const { useCases, client } = await seed();
+    expect(value(await useCases.clients.update(client.id, { name: client.name, billingType: 'monthly' })).billingType).toBe('monthly');
+    expect(value(await useCases.clients.get(client.id)).billingType).toBe('monthly');
+
+    const charge = value(await useCases.payments.create({ clientId: client.id, billingStage: 'other', billingMonth: '2026-11', amount: 3000 }));
+
+    expect(charge).toMatchObject({ seasonId: null, modelId: null, billingStage: 'other', billingMonth: '2026-11', clientName: 'ארנסטר', modelName: null });
+    expect(value(await useCases.payments.list({ clientId: client.id })).payments.map((p) => p.billingMonth)).toEqual(['2026-11']);
+    expect(value(await useCases.payments.update(charge.id, { clientId: client.id, billingStage: 'other', billingMonth: '', amount: 3000 })).billingMonth).toBeNull();
+  });
+
+  it('a new client is billed per model; status changes keep the billing type; a month is YYYY-MM with a month 01–12', async () => {
+    const { useCases, client, other } = await seed();
+    expect(other.billingType).toBe('per_model');
+    value(await useCases.clients.update(client.id, { name: client.name, billingType: 'monthly' }));
+    expect(value(await useCases.clients.setStatus(client.id, 'inactive')).billingType).toBe('monthly');
+    for (const billingMonth of ['2026-13', '2026-00', '11/2026', '2026-1']) {
+      expect(failure(await useCases.payments.create({ clientId: client.id, billingStage: 'other', billingMonth, amount: 10 })).details).toEqual({ billingMonth: 'invalid_date' });
+    }
+  });
+});
+
 describe('invoice documents (D-12, D-09)', () => {
   it('a file inside the workspace is linked in place; opening checks it exists; remove keeps the file', async () => {
     const { useCases, workspace, client, uow } = await seed();

@@ -20,7 +20,7 @@ import type { VerifiedBackup } from '../ports/services/RestoreService';
 import type { CurrencyTotal, PaymentInput } from '../domain/payments/Payment';
 import type { PaymentListFilter, PaymentSummary } from '../ports/repositories/PaymentRepository';
 import type { TimeEntry, TimeEntryInput } from '../domain/timeEntries/TimeEntry';
-import type { ActiveTimeEntry } from '../ports/repositories/TimeEntryRepository';
+import type { ActiveTimeEntry, WorkTimeRange } from '../ports/repositories/TimeEntryRepository';
 import type { ProductFileInput } from '../domain/productFiles/ProductFile';
 import type {
   ProductFileFileView,
@@ -312,6 +312,8 @@ export interface WorkingTableUseCases {
   /** BR-14/15, D-04, D-05: sets the correction mark (type + note) of a cell; the value does not change. */
   markCorrection(cellId: string, input: CorrectionInput): Promise<Result<WorkingTableCell>>;
   clearCorrection(cellId: string): Promise<Result<WorkingTableCell>>;
+  /** D-43: the final values and current marks, in the export layout, to the clipboard. */
+  copyTable(modelId: string, kind: ExportKind): Promise<Result<null>>;
 }
 
 /** A version with its frozen table (docs/02-ui-spec.md §8.8). */
@@ -346,6 +348,8 @@ export interface VersionUseCases {
   update(id: string, input: VersionInput): Promise<Result<MeasurementVersion>>;
   /** D-11: builds the file and saves it through the save dialog; `saved` is false when cancelled. */
   export(id: string, request: ExportRequest): Promise<Result<{ readonly saved: boolean }>>;
+  /** D-43: the table in the export layout to the clipboard (SVG for Illustrator + HTML), for the product file. */
+  copyTable(id: string, kind: ExportKind): Promise<Result<null>>;
 }
 
 export interface DashboardSummary {
@@ -517,8 +521,16 @@ export interface TimeEntryList {
 }
 
 /** Time tracking (BR-22, D-21, D-25). */
+/** D-44: minutes of finished entries in a period, per model and per client (ids without time are left out). */
+export interface WorkTotals {
+  readonly byModel: Readonly<Record<string, number>>;
+  readonly byClient: Readonly<Record<string, number>>;
+}
+
 export interface TimeEntryUseCases {
   list(modelId: string): Promise<Result<TimeEntryList>>;
+  /** D-44: the hours columns of the client and model lists; a reversed range fails on `to` (end_before_start). */
+  totals(range: WorkTimeRange): Promise<Result<WorkTotals>>;
   active(): Promise<Result<ActiveTimeEntry | null>>;
   /**
    * Starts the timer on the model. A timer running on another model fails with reason

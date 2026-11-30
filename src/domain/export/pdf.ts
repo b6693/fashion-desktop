@@ -21,8 +21,12 @@ const PRINTABLE = /^[\x20-\x7e]*$/;
 export const unsupportedPdfText = (table: ExportTable): string | null =>
   [...table.sizes, ...table.rows.map((r) => r.letter)].find((text) => !PRINTABLE.test(text)) ?? null;
 
+/** Width of a text in Helvetica (Arial has the same widths); characters outside ASCII count as a digit. */
+export const helveticaWidth = (text: string, fontSize: number): number =>
+  [...text].reduce((sum, ch) => sum + (WIDTHS[ch.charCodeAt(0) - 32] ?? 556), 0) * (fontSize / 1000);
+
 const FONT_SIZE = 10;
-const textWidth = (text: string): number => [...text].reduce((sum, ch) => sum + (WIDTHS[ch.charCodeAt(0) - 32] ?? 556), 0) * (FONT_SIZE / 1000);
+const textWidth = (text: string): number => helveticaWidth(text, FONT_SIZE);
 const escapePdf = (text: string): string => text.replace(/[\\()]/g, (ch) => `\\${ch}`);
 const num = (value: number): string => String(Math.round(value * 100) / 100);
 const rgb = (hex: string): string =>

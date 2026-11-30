@@ -56,12 +56,12 @@ const BaseValuesForm = ({ model, parameters, onSaved }: { model: ModelSummary; p
   return (
     <section aria-label={t.title}>
       <h2>{fill(t.heading, { label: model.baseSizeLabel ?? '' })}</h2>
-      <form onSubmit={onSubmit} noValidate>
-        <table className="table">
+      <form className="base-values-form" onSubmit={onSubmit} noValidate>
+        <table className="table table--fit">
           <thead>
             <tr>
               <th>{t.columns.letter}</th>
-              <th>{t.columns.name}</th>
+              <th className="table-name-col">{t.columns.name}</th>
               <th>{t.columns.value}</th>
             </tr>
           </thead>

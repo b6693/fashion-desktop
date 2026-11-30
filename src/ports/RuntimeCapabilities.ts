@@ -13,6 +13,8 @@ export interface RuntimeCapabilities {
   readonly canExportFile: boolean;
   /** BR-23: choosing and reading an Excel file to import. */
   readonly canImportFile: boolean;
+  /** D-43: copying a table to the system clipboard (for the product file). */
+  readonly canCopyToClipboard: boolean;
 }
 
 export const NO_CAPABILITIES: RuntimeCapabilities = {
@@ -25,4 +27,5 @@ export const NO_CAPABILITIES: RuntimeCapabilities = {
   canRestoreLocally: false,
   canExportFile: false,
   canImportFile: false,
+  canCopyToClipboard: false,
 };

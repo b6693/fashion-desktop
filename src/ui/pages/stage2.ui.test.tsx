@@ -71,6 +71,7 @@ const client: ClientSummary = {
   email: null,
   notes: null,
   status: 'active',
+  billingType: 'per_model',
   createdAt: T,
   updatedAt: T,
   seasonCount: 1,

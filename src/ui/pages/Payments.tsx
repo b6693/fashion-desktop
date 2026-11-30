@@ -63,7 +63,7 @@ export const PaymentsPage = () => {
       <PaymentsPanel
         filter={{ ...(clientId ? { clientId } : {}), ...(seasonId ? { seasonId } : {}), ...(modelId ? { modelId } : {}) }}
         context={{ ...(clientId ? { clientId } : {}), ...(seasonId ? { seasonId } : {}), ...(modelId ? { modelId } : {}) }}
-        showRefs
+        refs="all"
         emptyMessage={t.empty}
       />
     </section>

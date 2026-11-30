@@ -143,7 +143,7 @@ export const ModelCardPage = () => {
         {tab === 'baseSize' && <BaseValuesTab model={model} />}
         {tab === 'gradingRules' && <GradingRulesTab modelId={model.id} />}
         {tab === 'workingTable' && <WorkingTableTab modelId={model.id} />}
-        {tab === 'versions' && <VersionsTab modelId={model.id} />}
+        {tab === 'versions' && <VersionsTab model={model} />}
         {tab === 'corrections' && <CorrectionsTab modelId={model.id} />}
         {tab === 'productFile' && <ProductFileTab model={model} />}
         {tab === 'payments' && <PaymentsTab model={model} />}

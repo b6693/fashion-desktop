@@ -1,13 +1,15 @@
 import { AppErrorException, appError } from '../../shared/AppError';
 import type { Uuid } from '../../shared/ids';
 import { hasErrors, type FieldErrors } from '../../domain/common/validation';
-import { buildExportTable, safeFileName } from '../../domain/export/exportTable';
+import { clipboardTable } from '../../domain/export/clipboard';
+import { buildExportTable, isEmptyExport, safeFileName } from '../../domain/export/exportTable';
 import { unsupportedPdfText, writePdf } from '../../domain/export/pdf';
 import { writeXlsx } from '../../domain/export/xlsx';
 import { buildSnapshot } from '../../domain/versions/buildSnapshot';
 import { nextVersionNumber, validateVersionInput, type MeasurementVersion, type VersionValue } from '../../domain/versions/Version';
 import type { Repositories, UnitOfWork } from '../../ports/UnitOfWork';
 import type { VersionSummary } from '../../ports/repositories/VersionRepository';
+import type { ClipboardService } from '../../ports/services/ClipboardService';
 import type { Clock } from '../../ports/services/Clock';
 import type { ExportService } from '../../ports/services/ExportService';
 import type { IdGenerator } from '../../ports/services/IdGenerator';
@@ -25,6 +27,8 @@ export interface VersionDeps {
   readonly logger: Logger;
   /** Absent where the runtime cannot save files – export then fails with CAPABILITY_UNAVAILABLE. */
   readonly exportService?: ExportService;
+  /** Absent where the runtime has no clipboard – copying then fails with CAPABILITY_UNAVAILABLE (D-43). */
+  readonly clipboardService?: ClipboardService;
 }
 
 const requireVersion = async (repos: Repositories, id: string): Promise<VersionSummary> => {
@@ -60,7 +64,7 @@ const toDetail = (version: VersionSummary, values: readonly VersionValue[]): Ver
   };
 };
 
-export const makeVersionUseCases = ({ uow, clock, ids, logger, exportService }: VersionDeps): VersionUseCases => {
+export const makeVersionUseCases = ({ uow, clock, ids, logger, exportService, clipboardService }: VersionDeps): VersionUseCases => {
   const run = createRunner(logger);
 
   return {
@@ -149,7 +153,7 @@ export const makeVersionUseCases = ({ uow, clock, ids, logger, exportService }: 
           values: await repos.versions.listValues(id),
         }));
         const table = buildExportTable(values, version.baseSizeId, request.kind);
-        if (table.rows.length === 0 || table.sizes.length === 0) throw ruleViolation('version_table_empty');
+        if (isEmptyExport(table)) throw ruleViolation('version_table_empty');
         if (request.format === 'pdf') {
           const unsupported = unsupportedPdfText(table);
           if (unsupported !== null) {
@@ -161,6 +165,20 @@ export const makeVersionUseCases = ({ uow, clock, ids, logger, exportService }: 
         const saved = await exportService.saveFile(safeFileName(request.fileName), request.format, content);
         logger.info(saved ? 'version exported' : 'version export cancelled', { versionId: id, kind: request.kind, format: request.format });
         return { saved };
+      }),
+
+    copyTable: (id, kind) =>
+      run('versions.copyTable', async () => {
+        if (!clipboardService) throw new AppErrorException(appError('CAPABILITY_UNAVAILABLE', 'clipboard is not available'));
+        const { version, values } = await uow.run(async (repos) => ({
+          version: await requireVersion(repos, id),
+          values: await repos.versions.listValues(id),
+        }));
+        const table = buildExportTable(values, version.baseSizeId, kind);
+        if (isEmptyExport(table)) throw ruleViolation('table_copy_empty');
+        await clipboardService.write(clipboardTable(table));
+        logger.info('version table copied', { versionId: id, kind });
+        return null;
       }),
   };
 };

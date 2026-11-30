@@ -1,11 +1,15 @@
 import { hasErrors, type FieldErrors } from '../../domain/common/validation';
 import { validateCorrection } from '../../domain/corrections/Correction';
+import { clipboardTable } from '../../domain/export/clipboard';
+import { buildGridExportTable, isEmptyExport } from '../../domain/export/exportTable';
 import { calculateGrading } from '../../domain/grading/engine';
 import { applyCalculation, editValue, revertToComputed, validateCellValue, type CalculationMode } from '../../domain/workingTable/overrideRules';
 import type { WorkingTableCell } from '../../domain/workingTable/WorkingTableCell';
 import type { ModelParameter } from '../../domain/parameters/ModelParameter';
+import { AppErrorException, appError } from '../../shared/AppError';
 import type { Uuid } from '../../shared/ids';
 import type { Repositories, UnitOfWork } from '../../ports/UnitOfWork';
+import type { ClipboardService } from '../../ports/services/ClipboardService';
 import type { Clock } from '../../ports/services/Clock';
 import type { IdGenerator } from '../../ports/services/IdGenerator';
 import type { Logger } from '../../ports/services/Logger';
@@ -22,6 +26,8 @@ export interface WorkingTableDeps {
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly logger: Logger;
+  /** D-43: absent where the runtime has no clipboard – copying then fails with CAPABILITY_UNAVAILABLE. */
+  readonly clipboardService?: ClipboardService;
 }
 
 const cellKey = (parameterId: string, modelSizeId: string) => `${parameterId}|${modelSizeId}`;
@@ -49,7 +55,14 @@ const requireCell = async (repos: Repositories, id: string): Promise<WorkingTabl
   return cell;
 };
 
-export const makeWorkingTableUseCases = ({ uow, clock, ids, logger }: WorkingTableDeps): WorkingTableUseCases => {
+/** D-43: the working table in the export layout – sizes in model order, final values, current marks. */
+const exportGridOf = (view: WorkingTableView) => ({
+  sizes: view.sizes.map((s) => ({ id: s.modelSizeId, label: s.label })),
+  parameters: view.parameters,
+  values: view.cells.map((c) => ({ parameterId: c.modelParameterId, sizeId: c.modelSizeId, value: c.finalValue, correctionType: c.correctionType })),
+});
+
+export const makeWorkingTableUseCases = ({ uow, clock, ids, logger, clipboardService }: WorkingTableDeps): WorkingTableUseCases => {
   const run = createRunner(logger);
 
   /** Runs the engine for `parameters` and writes the cells by the override rules (BR-10). */
@@ -199,5 +212,17 @@ export const makeWorkingTableUseCases = ({ uow, clock, ids, logger }: WorkingTab
           return updated;
         }),
       ),
+
+    copyTable: (modelId, kind) =>
+      run('workingTable.copyTable', async () => {
+        if (!clipboardService) throw new AppErrorException(appError('CAPABILITY_UNAVAILABLE', 'clipboard is not available'));
+        const view = await uow.run(async (repos) => toView(await loadGradingContext(repos, modelId), await repos.workingTable.listByModel(modelId)));
+        const base = view.sizes.find((s) => s.id === view.baseSizeId)?.modelSizeId ?? null;
+        const table = buildGridExportTable(exportGridOf(view), base, kind);
+        if (view.cells.length === 0 || isEmptyExport(table)) throw ruleViolation('table_copy_empty');
+        await clipboardService.write(clipboardTable(table));
+        logger.info('working table copied', { modelId, kind });
+        return null;
+      }),
   };
 };

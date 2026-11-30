@@ -9,7 +9,12 @@ describe('validateClientInput (docs/02 §2)', () => {
   it('trims, turns empty optional fields into null and defaults status to active', () => {
     const { fields, errors } = validateClientInput({ name: '  לקוחה א  ', contactName: '   ', email: '' });
     expect(errors).toEqual({});
-    expect(fields).toEqual({ name: 'לקוחה א', contactName: null, phone: null, email: null, notes: null, status: 'active' });
+    expect(fields).toEqual({ name: 'לקוחה א', contactName: null, phone: null, email: null, notes: null, status: 'active', billingType: 'per_model' });
+  });
+
+  it('billing type: per model by default, monthly when chosen, anything else refused (D-42)', () => {
+    expect(validateClientInput({ name: 'א', billingType: 'monthly' }).fields.billingType).toBe('monthly');
+    expect(validateClientInput({ name: 'א', billingType: 'weekly' as never }).errors).toEqual({ billingType: 'invalid_value' });
   });
 
   it('requires a name and limits it to 200 characters', () => {

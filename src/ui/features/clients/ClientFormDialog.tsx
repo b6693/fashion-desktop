@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { Client, ClientStatus } from '../../../domain/clients/Client';
+import type { BillingType, Client, ClientStatus } from '../../../domain/clients/Client';
 import { Dialog } from '../../components/Dialog';
 import { SelectField, TextAreaField, TextField } from '../../components/FormFields';
 import { ActionError } from '../../components/StatusViews';
@@ -7,7 +7,7 @@ import { he } from '../../i18n/he';
 import { fieldErrorMessages } from '../../lib/fieldErrors';
 import { useSubmit } from '../../lib/useSubmit';
 import { useUseCases } from '../../ServicesProvider';
-import { clientStatusOptions } from '../labels';
+import { billingTypeOptions, clientStatusOptions } from '../labels';
 
 const t = he.clients;
 
@@ -28,13 +28,14 @@ export const ClientFormDialog = ({
   const [phone, setPhone] = useState(client?.phone ?? '');
   const [email, setEmail] = useState(client?.email ?? '');
   const [status, setStatus] = useState<ClientStatus>(client?.status ?? 'active');
+  const [billingType, setBillingType] = useState<BillingType>(client?.billingType ?? 'per_model');
   const [notes, setNotes] = useState(client?.notes ?? '');
 
   const errors = fieldErrorMessages(error, { name: he.duplicateMessages.client });
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    const input = { name, contactName, phone, email, status, notes };
+    const input = { name, contactName, phone, email, status, billingType, notes };
     const result = await submit(() => (client ? useCases.clients.update(client.id, input) : useCases.clients.create(input)));
     if (result?.ok) onSaved(result.value);
   };
@@ -52,6 +53,13 @@ export const ClientFormDialog = ({
           onChange={(value) => setStatus(value as ClientStatus)}
           options={clientStatusOptions}
           error={errors['status']}
+        />
+        <SelectField
+          label={t.fields.billingType}
+          value={billingType}
+          onChange={(value) => setBillingType(value as BillingType)}
+          options={billingTypeOptions}
+          error={errors['billingType']}
         />
         <TextAreaField label={t.fields.notes} value={notes} onChange={setNotes} error={errors['notes']} />
         {error?.code !== 'VALIDATION_FAILED' && <ActionError error={error} />}

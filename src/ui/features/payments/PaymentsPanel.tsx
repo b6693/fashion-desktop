@@ -12,7 +12,7 @@ import { useSubmit } from '../../lib/useSubmit';
 import { useCapabilities, useUseCases } from '../../ServicesProvider';
 import { formatMoney } from '../labels';
 import { PaymentFormDialog, type PaymentContext } from './PaymentFormDialog';
-import { PaymentsTable } from './PaymentsTable';
+import { PaymentsTable, type PaymentRefs } from './PaymentsTable';
 
 const t = he.payments;
 const VIEWS: readonly PaymentView[] = ['all', 'outstanding', 'overdue', 'paid'];
@@ -35,18 +35,18 @@ const Totals = ({ label, totals }: { label: string; totals: readonly CurrencyTot
 );
 
 /**
- * Charges with quick views, totals and actions – the payments screen (§10) and the model tab (§8.11).
- * `filter` limits the charges; `context` fills the new-charge form.
+ * Charges with quick views, totals and actions – the payments screen (§10), the client card (§3) and the model tab (§8.11).
+ * `filter` limits the charges; `context` fills the new-charge form; `refs` picks the client / season / model columns.
  */
 export const PaymentsPanel = ({
   filter,
   context,
-  showRefs,
+  refs,
   emptyMessage,
 }: {
   filter: Omit<PaymentListQuery, 'view'>;
   context: PaymentContext;
-  showRefs: boolean;
+  refs: PaymentRefs;
   emptyMessage: string;
 }) => {
   const useCases = useUseCases();
@@ -114,7 +114,7 @@ export const PaymentsPanel = ({
           {state.value.payments.length === 0 ? (
             <EmptyView message={view === 'all' ? emptyMessage : t.noResults} />
           ) : (
-            <PaymentsTable payments={state.value.payments} showRefs={showRefs} actions={actions} />
+            <PaymentsTable payments={state.value.payments} refs={refs} actions={actions} />
           )}
         </>
       )}

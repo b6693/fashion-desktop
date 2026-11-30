@@ -1,10 +1,10 @@
-import type { Client, ClientStatus } from '../../../../domain/clients/Client';
+import type { BillingType, Client, ClientStatus } from '../../../../domain/clients/Client';
 import type { ClientListFilter, ClientRepository, ClientSummary } from '../../../../ports/repositories/ClientRepository';
 import type { SqlExecutor, SqlRow, SqlValue } from '../SqlExecutor';
 import { asNumber, asText, asTextOrNull, asTime, asUuid, containsPattern } from './rows';
 
 const SUMMARY_SELECT = `
-  SELECT c.id, c.name, c.contact_name, c.phone, c.email, c.notes, c.status, c.created_at, c.updated_at,
+  SELECT c.id, c.name, c.contact_name, c.phone, c.email, c.notes, c.status, c.billing_type, c.created_at, c.updated_at,
          (SELECT COUNT(*) FROM seasons s WHERE s.client_id = c.id) AS season_count,
          (SELECT COUNT(*) FROM models m WHERE m.client_id = c.id) AS model_count,
          (SELECT COUNT(*) FROM models m
@@ -19,6 +19,7 @@ const toClient = (row: SqlRow): Client => ({
   email: asTextOrNull(row['email']),
   notes: asTextOrNull(row['notes']),
   status: row['status'] as ClientStatus,
+  billingType: row['billing_type'] as BillingType,
   createdAt: asTime(row['created_at']),
   updatedAt: asTime(row['updated_at']),
 });
@@ -30,7 +31,7 @@ const toSummary = (row: SqlRow): ClientSummary => ({
   openModelCount: asNumber(row['open_model_count']),
 });
 
-const params = (c: Client): SqlValue[] => [c.name, c.contactName, c.phone, c.email, c.notes, c.status, c.updatedAt, c.id];
+const params = (c: Client): SqlValue[] => [c.name, c.contactName, c.phone, c.email, c.notes, c.status, c.billingType, c.updatedAt, c.id];
 
 export class SqliteClientRepository implements ClientRepository {
   constructor(private readonly db: SqlExecutor) {}
@@ -62,15 +63,15 @@ export class SqliteClientRepository implements ClientRepository {
 
   async insert(c: Client): Promise<void> {
     await this.db.execute(
-      `INSERT INTO clients (name, contact_name, phone, email, notes, status, updated_at, id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO clients (name, contact_name, phone, email, notes, status, billing_type, updated_at, id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [...params(c), c.createdAt],
     );
   }
 
   async update(c: Client): Promise<void> {
     await this.db.execute(
-      `UPDATE clients SET name = ?, contact_name = ?, phone = ?, email = ?, notes = ?, status = ?, updated_at = ?
+      `UPDATE clients SET name = ?, contact_name = ?, phone = ?, email = ?, notes = ?, status = ?, billing_type = ?, updated_at = ?
        WHERE id = ?`,
       params(c),
     );

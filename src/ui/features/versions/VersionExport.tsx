@@ -7,15 +7,15 @@ import { he } from '../../i18n/he';
 import { errorMessage } from '../../lib/errorMessages';
 import { useSubmit } from '../../lib/useSubmit';
 import { useCapabilities, useUseCases } from '../../ServicesProvider';
-import { fill } from '../labels';
 
 const t = he.versions.export;
 
 /**
  * Export of a saved version (D-11): sample = base size only, production = every size; PDF or Excel,
- * through the "Save as" dialog. Shown only where the runtime can save files (canExportFile).
+ * through the "Save as" dialog, suggesting `fileName` (the model name and number). Shown only where the
+ * runtime can save files (canExportFile).
  */
-export const VersionExport = ({ version }: { version: VersionSummary }) => {
+export const VersionExport = ({ version, fileName }: { version: VersionSummary; fileName: string }) => {
   const useCases = useUseCases();
   const capabilities = useCapabilities();
   const toast = useToast();
@@ -24,7 +24,6 @@ export const VersionExport = ({ version }: { version: VersionSummary }) => {
   if (!capabilities.canExportFile) return null;
 
   const run = async (kind: ExportKind) => {
-    const fileName = fill(t.fileName, { model: version.modelNameSnapshot, number: version.versionNumber, kind: t.kinds[kind] });
     const result = await action.submit(() => useCases.versions.export(version.id, { kind, format, fileName }));
     if (result?.ok && result.value.saved) toast(t.saved);
   };

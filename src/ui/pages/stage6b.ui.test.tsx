@@ -176,3 +176,26 @@ describe('import screen (docs/02 §13, BR-23)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/models/${uuid(3)}`));
   });
 });
+
+describe('missing values are not filled in (BR-23, decided 2026-11-25)', () => {
+  it('an active master blocked by a missing value names the size and the two ways out', async () => {
+    // Like the boys' shirt file: the smallest size has no value for parameter C.
+    const C: CellValue[] = [...[...A].reverse().slice(0, -1), null, 'C'];
+    const gaps = analyzeBaseTable([grid[0] ?? [], grid[1] ?? [], C]);
+    if (!gaps.ok) throw new Error('fixture');
+    const withGap: BaseTablePreview = { ...preview, table: gaps.table, sizeMatches: Object.fromEntries(gaps.table.sizes.map((s) => [s.key, { sizeId: uuid(100), isActive: true }])) };
+    const save = vi.fn(async () => err(appError('VALIDATION_FAILED', 'x', { reason: 'master_parameters_without_method', text: 'C' })));
+    const { useCases } = importUseCases({ readFile: vi.fn(async () => ok(withGap)), save });
+    renderApp('/import?kind=master', useCases, { canImportFile: true });
+    await toPreview();
+
+    expect(screen.getAllByRole('row')[2]).toHaveTextContent(fill(t.missing, { sizes: '3' }));
+    await userEvent.click(screen.getByRole('radio', { name: `${t.base} 6` }));
+    await next();
+    await userEvent.selectOptions(await screen.findByLabelText(new RegExp(`^${he.masterModels.fields.type}`)), sarafan.name);
+    await userEvent.click(screen.getByRole('button', { name: t.saveMaster }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(fill(he.rules.master_parameters_without_method, { text: 'C' }));
+    expect(screen.getByText(fill(t.missingHint, { sizes: '3' }))).toBeInTheDocument();
+  });
+});

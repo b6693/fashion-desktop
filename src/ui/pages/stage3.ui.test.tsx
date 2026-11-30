@@ -182,6 +182,15 @@ describe('base size tab (docs/02 §8.5, D-16)', () => {
     expect(screen.getByText(he.fieldErrors.invalid_number)).toBeInTheDocument();
     expect(saveBaseValues).not.toHaveBeenCalled();
   });
+
+  it('the table is as wide as its content and sits with the save button at the left edge (2026-11-30)', async () => {
+    renderApp(`/models/${model.id}?tab=baseSize`, cardUseCases({ parameters: { list: vi.fn(async () => ok([A, B])) } }));
+
+    const input = await screen.findByLabelText('A – רוחב חזה');
+    expect(input.closest('table')).toHaveClass('table--fit');
+    expect(input.closest('form')).toHaveClass('base-values-form');
+    expect(input.closest('form')).toContainElement(screen.getByRole('button', { name: he.app.save }));
+  });
 });
 
 describe('grading rules tab (docs/02 §8.6, BR-08, D-15)', () => {

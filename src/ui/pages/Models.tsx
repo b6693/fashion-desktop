@@ -7,6 +7,7 @@ import { SelectField, TextField } from '../components/FormFields';
 import { EmptyView, ErrorView, LoadingView } from '../components/StatusViews';
 import { modelStatusOptions } from '../features/labels';
 import { ModelsTable } from '../features/models/ModelsTable';
+import { WorkPeriodFilter, useWorkTotals } from '../features/timeEntries/WorkPeriodFilter';
 import { he } from '../i18n/he';
 import { useAsyncResult } from '../lib/useAsyncResult';
 import { routes } from '../routes';
@@ -14,7 +15,7 @@ import { useUseCases } from '../ServicesProvider';
 
 const t = he.models;
 
-/** Model list with search and filters (docs/02-ui-spec.md §5). Client / season come from the URL. */
+/** Model list with search and filters (docs/02-ui-spec.md §5) and hours worked in a chosen period (D-44). Client / season come from the URL. */
 export const ModelsPage = () => {
   const useCases = useUseCases();
   const [params, setParams] = useSearchParams();
@@ -37,6 +38,7 @@ export const ModelsPage = () => {
     return useCases.models.list(filter);
   }, [useCases, clientId, seasonId, status, modelTypeId, search, includeArchived]);
   const { state, reload } = useAsyncResult(load);
+  const work = useWorkTotals();
 
   const loadOptions = useCallback(async () => {
     const [clients, types] = await Promise.all([useCases.clients.list(), useCases.modelTypes.list({ includeInactive: true })]);
@@ -105,6 +107,7 @@ export const ModelsPage = () => {
           <input type="checkbox" checked={includeArchived} onChange={(e) => setIncludeArchived(e.target.checked)} />
           {t.filters.showArchived}
         </label>
+        <WorkPeriodFilter work={work} />
       </div>
 
       {state.status === 'loading' && <LoadingView />}
@@ -122,7 +125,7 @@ export const ModelsPage = () => {
           )}
         </EmptyView>
       )}
-      {state.status === 'success' && state.value.length > 0 && <ModelsTable models={state.value} />}
+      {state.status === 'success' && state.value.length > 0 && <ModelsTable models={state.value} workMinutes={work.totals} />}
     </section>
   );
 };

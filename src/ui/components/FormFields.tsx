@@ -44,7 +44,7 @@ export const TextField = ({
 }: FieldProps & {
   value: string;
   onChange: (value: string) => void;
-  type?: 'text' | 'email' | 'tel' | 'date' | 'datetime-local' | 'number';
+  type?: 'text' | 'email' | 'tel' | 'date' | 'month' | 'datetime-local' | 'number';
   /** For codes, numbers, emails and phone numbers inside Hebrew UI. */
   ltr?: boolean;
   placeholder?: string;

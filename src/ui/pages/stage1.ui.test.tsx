@@ -24,6 +24,7 @@ const client: ClientSummary = {
   email: null,
   notes: null,
   status: 'active',
+  billingType: 'per_model',
   createdAt: T,
   updatedAt: T,
   seasonCount: 1,
@@ -99,7 +100,7 @@ describe('clients screen (docs/02 §2)', () => {
 
   it('shows a load error with retry', async () => {
     const list = vi.fn().mockResolvedValueOnce(err(appError('DB_ERROR', 'x'))).mockResolvedValueOnce(ok([client]));
-    renderApp('/clients', mockUseCases({ clients: { list } }));
+    renderApp('/clients', mockUseCases({ clients: { list }, timeEntries: { totals: vi.fn(async () => ok({ byModel: {}, byClient: {} })) } }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(he.errors.DB_ERROR);
     await userEvent.click(screen.getByRole('button', { name: he.app.retry }));

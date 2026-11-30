@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { DashboardSummary, TimeEntryList } from '../../application/UseCases';
 import type { TimeEntry } from '../../domain/timeEntries/TimeEntry';
+import type { ClientSummary } from '../../ports/repositories/ClientRepository';
 import type { ModelSummary } from '../../ports/repositories/ModelRepository';
 import type { ActiveTimeEntry } from '../../ports/repositories/TimeEntryRepository';
 import { appError } from '../../shared/AppError';
@@ -12,6 +13,7 @@ import type { IsoDateTime } from '../../shared/time';
 import { fill } from '../features/labels';
 import { he } from '../i18n/he';
 import { formatDuration, formatTime, fromLocalInput, toLocalInput } from '../lib/format';
+import { workPeriodRange } from '../lib/workPeriod';
 import { mockUseCases, renderApp, type UseCaseOverrides } from '../testing/renderApp';
 
 // Stage 8ב screens with mocked use cases: timer button, time entries tab, dashboard
@@ -38,6 +40,49 @@ const active = (modelId: string, modelName: string): ActiveTimeEntry => ({ ...en
 
 const open = (tab: string, timeEntries: UseCaseOverrides['timeEntries']) =>
   renderApp(`/models/${model.id}?tab=${tab}`, mockUseCases({ models: { get: vi.fn(async () => ok(model)) }, files: { coverImage: vi.fn(async () => ok(null)) }, ...(timeEntries ? { timeEntries } : {}) }));
+
+describe('hours columns in the client and model lists (D-44)', () => {
+  const client = { id: uuid(1), name: 'ארנסטר', contactName: null, phone: null, email: null, notes: null, status: 'active', billingType: 'per_model', seasonCount: 1, modelCount: 2, openModelCount: 2 } as unknown as ClientSummary;
+  const quiet = { ...client, id: uuid(5), name: 'אורדמן' } as ClientSummary;
+  const thisMonth = workPeriodRange({ period: 'month', from: '', to: '' });
+
+  it('clients: hours of this month by default; "–" without time; another period reloads', async () => {
+    const totals = vi.fn(async () => ok({ byModel: {}, byClient: { [client.id]: 135 } }));
+    renderApp('/clients', mockUseCases({ clients: { list: vi.fn(async () => ok([client, quiet])) }, timeEntries: { totals } }));
+
+    const row = (await screen.findByRole('link', { name: client.name })).closest('tr') as HTMLElement;
+    expect(screen.getByRole('columnheader', { name: he.workTime.column })).toHaveAttribute('title', he.workTime.hint);
+    expect(await within(row).findByText('2:15')).toBeInTheDocument();
+    expect(within(screen.getByRole('link', { name: quiet.name }).closest('tr') as HTMLElement).getByText(he.workTime.none)).toBeInTheDocument();
+    expect(totals).toHaveBeenCalledWith(thisMonth);
+
+    await userEvent.selectOptions(screen.getByLabelText(he.workTime.period), he.workTime.periods.all);
+    expect(totals).toHaveBeenLastCalledWith({ from: null, to: null });
+  });
+
+  it('a date range: both dates, the last one included; a reversed range says why and loads nothing', async () => {
+    const totals = vi.fn(async () => ok({ byModel: {}, byClient: {} }));
+    renderApp('/clients', mockUseCases({ clients: { list: vi.fn(async () => ok([client])) }, timeEntries: { totals } }));
+
+    await userEvent.selectOptions(await screen.findByLabelText(he.workTime.period), he.workTime.periods.range);
+    fireEvent.change(screen.getByLabelText(he.workTime.from), { target: { value: '2026-11-15' } });
+    fireEvent.change(screen.getByLabelText(he.workTime.to), { target: { value: '2026-11-01' } });
+    expect(await screen.findByText(he.workTime.rangeInvalid)).toBeInTheDocument();
+    const calls = totals.mock.calls.length;
+    fireEvent.change(screen.getByLabelText(he.workTime.to), { target: { value: '2026-11-20' } });
+    await waitFor(() => expect(totals).toHaveBeenLastCalledWith(workPeriodRange({ period: 'range', from: '2026-11-15', to: '2026-11-20' })));
+    expect(totals.mock.calls.length).toBe(calls + 1);
+  });
+
+  it('models: hours per model in the chosen period', async () => {
+    const totals = vi.fn(async () => ok({ byModel: { [model.id]: 85 }, byClient: {} }));
+    renderApp('/models', mockUseCases({ models: { list: vi.fn(async () => ok([model])) }, clients: { list: vi.fn(async () => ok([])) }, timeEntries: { totals, active: vi.fn(async () => ok(null)) } }));
+
+    const row = (await screen.findByRole('link', { name: model.name })).closest('tr') as HTMLElement;
+    expect(await within(row).findByText('1:25')).toBeInTheDocument();
+    expect(totals).toHaveBeenCalledWith(thisMonth);
+  });
+});
 
 describe('local time helpers', () => {
   it('durations as h:mm; datetime-local values round-trip through UTC', () => {
@@ -130,6 +175,61 @@ describe('time entries tab (docs/02 §8.12)', () => {
     await userEvent.click(within(row).getByRole('button', { name: new RegExp(`^${he.timeEntries.delete}`) }));
     await userEvent.click(within(screen.getByRole('dialog', { name: he.timeEntries.deleteTitle })).getByRole('button', { name: he.timeEntries.delete }));
     expect(del).toHaveBeenCalledWith(running.id);
+  });
+});
+
+describe('home page – hours this month (docs/02 §1, D-44)', () => {
+  const summary: DashboardSummary = {
+    activeClientCount: 1,
+    openModelCount: 0,
+    outstandingPayments: [],
+    overduePayments: [],
+    activeTimer: null,
+    awaitingSample: { count: 0, models: [] },
+    awaitingCorrections: { count: 0, models: [] },
+  };
+  const names = ['ארנסטר', 'אורדמן', 'רוזס', 'ליה', 'מאיה', 'נועה', 'שירה'];
+  const clients = names.map((name, i) => ({ id: uuid(50 + i), name }) as unknown as ClientSummary);
+  const month = workPeriodRange({ period: 'month', from: '', to: '' });
+  const lastMonth = workPeriodRange({ period: 'lastMonth', from: '', to: '' });
+  const home = (byClientThisMonth: Record<string, number>) => {
+    const totals = vi.fn(async (range: { from: string | null }) =>
+      ok({ byModel: {}, byClient: range.from === month?.from ? byClientThisMonth : { [uuid(50)]: 600 } }),
+    );
+    renderApp('/', mockUseCases({ dashboard: { getSummary: vi.fn(async () => ok(summary)) }, clients: { list: vi.fn(async () => ok(clients)) }, timeEntries: { totals } }));
+    return totals;
+  };
+
+  it('is called "home page" in the menu and the heading', async () => {
+    home({});
+    expect(await screen.findByRole('heading', { level: 1, name: he.nav.dashboard })).toHaveTextContent('דף הבית');
+    expect(screen.getByRole('link', { name: 'דף הבית' })).toBeInTheDocument();
+  });
+
+  it('the total of this month, last month beside it, and a bar per client largest first (up to five, then "and N more")', async () => {
+    const byClient = Object.fromEntries(clients.map((c, i) => [c.id, (i + 1) * 30])); // 30 … 210 minutes
+    const totals = home(byClient);
+
+    const widget = await screen.findByRole('region', { name: he.dashboard.workHours.title });
+    expect(await within(widget).findByText('14:00')).toBeInTheDocument(); // 840 minutes
+    expect(within(widget).getByText(fill(he.dashboard.workHours.lastMonth, { duration: '10:00' }))).toBeInTheDocument();
+    expect(totals).toHaveBeenCalledWith(month);
+    expect(totals).toHaveBeenCalledWith(lastMonth);
+
+    const rows = within(within(widget).getByRole('list', { name: he.dashboard.workHours.byClient })).getAllByRole('listitem');
+    expect(rows.map((r) => within(r).getByRole('link').textContent)).toEqual(['שירה', 'נועה', 'מאיה', 'ליה', 'רוזס']);
+    expect(within(rows[0] as HTMLElement).getByText('3:30')).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getByRole('link')).toHaveAttribute('href', `/clients/${uuid(56)}`);
+    expect(within(widget).getByText(fill(he.dashboard.workHours.more, { count: 2 }))).toBeInTheDocument();
+    expect(within(widget).getByRole('link', { name: he.dashboard.workHours.toClients })).toHaveAttribute('href', '/clients');
+  });
+
+  it('no hours this month: 0:00 and a short note instead of bars', async () => {
+    home({});
+    const widget = await screen.findByRole('region', { name: he.dashboard.workHours.title });
+    expect(await within(widget).findByText('0:00')).toBeInTheDocument();
+    expect(within(widget).getByText(he.dashboard.workHours.none)).toBeInTheDocument();
+    expect(within(widget).queryByRole('list')).not.toBeInTheDocument();
   });
 });
 

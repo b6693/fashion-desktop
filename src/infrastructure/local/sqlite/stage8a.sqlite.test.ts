@@ -62,4 +62,20 @@ describe('stage 8א on SQLite', () => {
     await expect(raw.execute('DELETE FROM models WHERE id = ?', [model.id])).rejects.toThrow();
     expect(await raw.select('PRAGMA foreign_key_check')).toEqual([]);
   });
+
+  it('D-42: the billing type of a client and the month of a charge survive reopening', async () => {
+    const useCases = await open();
+    const client = value(await useCases.clients.create({ name: 'ארנסטר', billingType: 'monthly' }));
+    const perModel = value(await useCases.clients.create({ name: 'אורדמן' }));
+    const charge = value(await useCases.payments.create({ clientId: client.id, billingStage: 'other', billingMonth: '2026-11', amount: 3000 }));
+    raw.close();
+
+    const reopened = await open();
+    expect(value(await reopened.clients.get(client.id)).billingType).toBe('monthly');
+    expect(value(await reopened.clients.get(perModel.id)).billingType).toBe('per_model');
+    expect(value(await reopened.payments.get(charge.id))).toMatchObject({ billingMonth: '2026-11', modelId: null, billingStage: 'other' });
+    expect(value(await reopened.payments.update(charge.id, { clientId: client.id, billingStage: 'other', billingMonth: '2026-12', amount: 3000 })).billingMonth).toBe('2026-12');
+    expect(value(await reopened.clients.update(client.id, { name: 'ארנסטר', billingType: 'per_model' })).billingType).toBe('per_model');
+    expect(value(await reopened.clients.get(client.id)).billingType).toBe('per_model');
+  });
 });

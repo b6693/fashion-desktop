@@ -24,6 +24,7 @@ const toPayment = (row: SqlRow): Payment => ({
   seasonId: uuidOrNull(row['season_id']),
   modelId: uuidOrNull(row['model_id']),
   billingStage: row['billing_stage'] as BillingStage,
+  billingMonth: asTextOrNull(row['billing_month']),
   amountMinor: asNumber(row['amount_minor']),
   currency: row['currency'] as Currency,
   chargeDate: date(row['charge_date']),
@@ -54,6 +55,7 @@ const params = (p: Payment): SqlValue[] => [
   p.seasonId,
   p.modelId,
   p.billingStage,
+  p.billingMonth,
   p.amountMinor,
   p.currency,
   p.chargeDate,
@@ -98,16 +100,16 @@ export class SqlitePaymentRepository implements PaymentRepository {
 
   async insert(p: Payment): Promise<void> {
     await this.db.execute(
-      `INSERT INTO payments (client_id, season_id, model_id, billing_stage, amount_minor, currency, charge_date, due_date, paid_date,
+      `INSERT INTO payments (client_id, season_id, model_id, billing_stage, billing_month, amount_minor, currency, charge_date, due_date, paid_date,
                              status, accounting_doc_number, accounting_doc_url, accounting_doc_file_id, notes, updated_at, id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [...params(p), p.createdAt],
     );
   }
 
   async update(p: Payment): Promise<void> {
     await this.db.execute(
-      `UPDATE payments SET client_id = ?, season_id = ?, model_id = ?, billing_stage = ?, amount_minor = ?, currency = ?, charge_date = ?,
+      `UPDATE payments SET client_id = ?, season_id = ?, model_id = ?, billing_stage = ?, billing_month = ?, amount_minor = ?, currency = ?, charge_date = ?,
                            due_date = ?, paid_date = ?, status = ?, accounting_doc_number = ?, accounting_doc_url = ?,
                            accounting_doc_file_id = ?, notes = ?, updated_at = ?
        WHERE id = ?`,

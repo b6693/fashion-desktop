@@ -8,6 +8,7 @@ import { useUseCases } from '../ServicesProvider';
 import type { CurrencyTotal } from '../../domain/payments/Payment';
 import { formatMoney } from '../features/labels';
 import { DashboardWork } from '../features/timeEntries/DashboardWork';
+import { HomeWorkHours } from '../features/timeEntries/HomeWorkHours';
 import { useTimer } from '../features/timeEntries/TimerContext';
 import { BackupNotice } from '../features/backup/BackupNotice';
 
@@ -28,7 +29,7 @@ const Money = ({ totals }: { totals: readonly CurrencyTotal[] }) => {
   );
 };
 
-/** Dashboard (docs/02-ui-spec.md §1): clients, open models, and outstanding / overdue charges (D-22). */
+/** Home page – "דף הבית" (docs/02-ui-spec.md §1): clients, open models, outstanding / overdue charges (D-22), hours this month (D-44). */
 export const DashboardPage = () => {
   const useCases = useUseCases();
   // Reloads after every start / stop of the shared timer (top bar, ▶, model header, here).
@@ -78,6 +79,7 @@ export const DashboardPage = () => {
               <span className="stat-label">{t.overduePayments}</span>
             </Link>
           </div>
+          <HomeWorkHours reloadKey={timerVersion} />
           <DashboardWork summary={state.value} />
           {state.value.activeClientCount === 0 && <EmptyView message={t.noClients} />}
           {state.value.activeClientCount > 0 && state.value.openModelCount === 0 && <EmptyView message={t.noModels} />}
