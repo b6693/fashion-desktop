@@ -202,15 +202,37 @@ describe('settings – sizes and size sets (docs/02 §11)', () => {
     await userEvent.click(await within(setsPanel).findByRole('button', { name: he.sizeSets.newSet }));
     const dialog = screen.getByRole('dialog', { name: he.sizeSets.newSet });
     await userEvent.type(within(dialog).getByLabelText(new RegExp(`^${he.sizeSets.fields.name}`)), 'קטן');
-    for (const label of ['6', '4']) {
-      await userEvent.selectOptions(within(dialog).getByLabelText(he.sizeList.chooseSize), label);
-      await userEvent.click(within(dialog).getByRole('button', { name: he.sizeList.add }));
-    }
+    for (const label of ['6', '4']) await userEvent.click(within(dialog).getByRole('checkbox', { name: label }));
     await userEvent.selectOptions(within(dialog).getByLabelText(he.sizeSets.fields.defaultBaseSizeId), '6');
     await userEvent.click(within(dialog).getByRole('button', { name: he.app.save }));
 
     // "4" was added after "6" but goes before it by the general order (BR-06).
     expect(create).toHaveBeenCalledWith({ name: 'קטן', notes: '', sizeIds: [sizeId('4'), sizeId('6')], defaultBaseSizeId: sizeId('6') });
+  });
+
+  it('every active size is a checkbox by type: "select all" takes the whole type in order, "clear" empties it, a tick removes one (2026-11-30)', async () => {
+    const create = vi.fn(async () => ok(girlsSet));
+    const withLetters = [...sizes, { ...at(sizes, 0), id: uuid(160), label: 'S', sizeType: 'letter' as const, sortOrder: 20 }, { ...at(sizes, 0), id: uuid(161), label: 'XL', sizeType: 'letter' as const, sortOrder: 21, isActive: false }];
+    renderApp('/settings', settingsUseCases({ sizes: { list: vi.fn(async () => ok(withLetters)) }, sizeSets: { list: vi.fn(async () => ok([])), create } }));
+
+    const setsPanel = await screen.findByRole('region', { name: he.sizeSets.title });
+    await userEvent.click(await within(setsPanel).findByRole('button', { name: he.sizeSets.newSet }));
+    const dialog = screen.getByRole('dialog', { name: he.sizeSets.newSet });
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(`^${he.sizeSets.fields.name}`)), 'בנות');
+
+    const numeric = within(dialog).getByRole('group', { name: he.sizeType.numeric });
+    const letters = within(dialog).getByRole('group', { name: he.sizeType.letter });
+    expect(within(letters).getAllByRole('checkbox').map((c) => c.closest('label')?.textContent)).toEqual(['S']); // inactive XL is not offered
+    await userEvent.click(within(numeric).getByRole('button', { name: `${he.sizeList.selectAll}: ${he.sizeType.numeric}` }));
+    expect(within(numeric).getAllByRole('checkbox').every((c) => (c as HTMLInputElement).checked)).toBe(true);
+    expect(within(numeric).getByRole('button', { name: `${he.sizeList.selectAll}: ${he.sizeType.numeric}` })).toBeDisabled();
+    await userEvent.click(within(numeric).getByRole('checkbox', { name: '5' }));
+    await userEvent.click(within(letters).getByRole('button', { name: `${he.sizeList.selectAll}: ${he.sizeType.letter}` }));
+    await userEvent.click(within(letters).getByRole('button', { name: `${he.sizeList.clear}: ${he.sizeType.letter}` }));
+    await userEvent.selectOptions(within(dialog).getByLabelText(he.sizeSets.fields.defaultBaseSizeId), '6');
+    await userEvent.click(within(dialog).getByRole('button', { name: he.app.save }));
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ sizeIds: LABELS.filter((l) => l !== '5').map(sizeId) }));
   });
 });
 
@@ -276,8 +298,7 @@ describe('new model wizard – sizes step (docs/02 §7, D-20)', () => {
     await userEvent.click(screen.getByRole('button', { name: he.wizard.next }));
     expect(await screen.findByText(he.fieldErrors.required)).toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText(he.sizeList.chooseSize), '6');
-    await userEvent.click(screen.getByRole('button', { name: he.sizeList.add }));
+    await userEvent.click(screen.getByRole('checkbox', { name: '6' }));
     await userEvent.click(screen.getByRole('button', { name: he.wizard.next }));
     expect(await screen.findByText(he.wizard.chooseBase)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: he.wizard.steps.sizes })).toBeInTheDocument();

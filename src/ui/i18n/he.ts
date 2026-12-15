@@ -688,8 +688,9 @@ export const he = {
   },
   sizeList: {
     label: 'רשימת מידות',
-    add: 'הוספה',
-    chooseSize: 'בחרי מידה להוספה',
+    chooseSizes: 'בחירת מידות',
+    selectAll: 'בחר הכול',
+    clear: 'נקה',
     remove: 'הסרה',
     moveUp: 'העבר למעלה',
     moveDown: 'העבר למטה',

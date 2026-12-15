@@ -270,6 +270,41 @@ a.button {
   font-size: 0.9rem;
 }
 
+/* Row actions in tables and lists (edit, delete, ▲ ▼ …) are small ghost buttons. A light fill and a border make
+   them read as buttons, not as plain text. Bigger ghost buttons (✕, "cancel" in a dialog) stay transparent. */
+.button--ghost.button--small {
+  border: 1px solid #c9bfdc;
+  background: #f0ecf7;
+  color: var(--color-brand);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.button--ghost.button--small:hover:not(:disabled) {
+  border-color: var(--color-brand);
+  background: #e7e1f1;
+}
+
+.button--ghost.button--small:active:not(:disabled) {
+  background: #dcd4ea;
+}
+
+/* A table cell of action buttons stays a real table cell (a flex cell breaks the row's borders); the buttons sit
+   side by side with a small gap and wrap onto a second line when the column is narrow. */
+.table td.row-actions,
+.table td.actions {
+  display: table-cell;
+}
+
+.table td > .button + .button {
+  margin-inline-start: 0.3rem;
+}
+
+.table td > .button {
+  margin-block: 0.1rem;
+}
+
 .link-button {
   padding: 0;
   border: none;
@@ -743,6 +778,58 @@ a.button {
 
 .size-list__item .row-actions {
   margin-inline-start: auto;
+}
+
+/* Choosing sizes: every active size as a checkbox, grouped by type, "select all" / "clear" per type (2026-11-30). */
+.size-picker {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.size-picker legend {
+  padding-inline: 0.25rem;
+  color: var(--color-muted);
+}
+
+.size-picker__group + .size-picker__group {
+  margin-block-start: 0.5rem;
+}
+
+.size-picker__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.size-picker__type {
+  font-weight: 600;
+  margin-inline-end: 0.5rem;
+}
+
+.size-picker__sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block-start: 0.25rem;
+}
+
+.size-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding-block: 0.2rem;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.size-chip:has(input:checked) {
+  border-color: var(--color-brand);
+  background: var(--color-bg);
 }
 
 .size-list select,
