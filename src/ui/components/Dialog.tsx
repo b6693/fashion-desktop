@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { he } from '../i18n/he';
 
-/** Modal dialog: Escape and the close button call onClose; focus moves into the dialog. */
-export const Dialog = ({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) => {
+/**
+ * Modal dialog: Escape and the close button call onClose; focus moves into the dialog.
+ * `wide` – a wider dialog at the top of the screen, for editors whose height changes while working (grading rules).
+ */
+export const Dialog = ({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) => {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
 
@@ -20,8 +23,8 @@ export const Dialog = ({ title, onClose, children }: { title: string; onClose: (
   }, [onClose]);
 
   return (
-    <div className="dialog-backdrop">
-      <div ref={panel} className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+    <div className={wide ? 'dialog-backdrop dialog-backdrop--top' : 'dialog-backdrop'}>
+      <div ref={panel} className={wide ? 'dialog dialog--wide' : 'dialog'} role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <div className="dialog-header">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="button button--ghost" onClick={onClose} aria-label={he.app.close}>

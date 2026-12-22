@@ -1,29 +1,28 @@
 import { useCallback, useState } from 'react';
-import type { ParameterGrading } from '../../../application/UseCases';
 import { EmptyView, ErrorView, LoadingView } from '../../components/StatusViews';
 import { he } from '../../i18n/he';
 import { useAsyncResult } from '../../lib/useAsyncResult';
 import { useUseCases } from '../../ServicesProvider';
 import { GradingRuleEditor } from './GradingRuleEditor';
 import { IntegrityPanel } from './IntegrityPanel';
-import { issueMessage, methodLabel, ruleSummary, warningMessage } from './gradingMessages';
+import { gradingProblems, gradingStatus, methodLabel, parameterRuleSummary } from './gradingMessages';
 
 const t = he.grading;
 
-const statusOf = (g: ParameterGrading): keyof typeof t.status => (g.issues.length > 0 ? 'missing' : g.warnings.length > 0 ? 'warning' : 'ok');
-
-/** Model card → Grading rules tab (docs/02-ui-spec.md §8.6): every parameter with its method, rule and state. */
+/**
+ * Model card → Grading rules tab (docs/02-ui-spec.md §8.6): every parameter with its method, rule and state.
+ * "Define rule" opens the editor as a dialog at the top of the screen – no scrolling down (2026-12-22).
+ */
 export const GradingRulesTab = ({ modelId }: { modelId: string }) => {
   const useCases = useUseCases();
   const load = useCallback(() => useCases.gradingRules.overview(modelId), [useCases, modelId]);
-  const { state, reload } = useAsyncResult(load);
+  const { state, reload, refresh } = useAsyncResult(load);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   if (state.status === 'loading') return <LoadingView />;
   if (state.status === 'error') return <ErrorView error={state.error} onRetry={reload} />;
   const overview = state.value;
   if (overview.parameters.length === 0) return <EmptyView message={t.noParameters} />;
-  const labelOf = (id: string) => overview.sizes.find((s) => s.id === id)?.label ?? '?';
   const editing = overview.parameters.find((g) => g.parameter.id === editingId) ?? null;
 
   return (
@@ -45,8 +44,7 @@ export const GradingRulesTab = ({ modelId }: { modelId: string }) => {
         <tbody>
           {overview.parameters.map((g) => {
             const p = g.parameter;
-            const rows = p.gradingMethod === 'range' ? g.ranges : p.gradingMethod === 'manual' ? g.manual : [];
-            const status = statusOf(g);
+            const status = gradingStatus(g);
             return (
               <tr key={p.id} className={p.id === editingId ? 'row--selected' : undefined}>
                 <td>
@@ -57,10 +55,10 @@ export const GradingRulesTab = ({ modelId }: { modelId: string }) => {
                 <td>{p.name}</td>
                 <td>{methodLabel(p.gradingMethod)}</td>
                 <td>
-                  <bdi dir="ltr">{ruleSummary(p.gradingMethod, p.fixedIncrement, rows, labelOf, p.gradingMethod === 'manual' ? '→' : '–')}</bdi>
+                  <bdi dir="ltr">{parameterRuleSummary(g, overview)}</bdi>
                 </td>
                 <td>
-                  <span className={`badge badge--${status}`} title={[...g.issues.map(issueMessage), ...g.warnings.map(warningMessage)].join('\n') || undefined}>
+                  <span className={`badge badge--${status}`} title={gradingProblems(g) || undefined}>
                     {t.status[status]}
                   </span>
                 </td>
@@ -79,7 +77,8 @@ export const GradingRulesTab = ({ modelId }: { modelId: string }) => {
           key={editing.parameter.id}
           overview={overview}
           grading={editing}
-          onSaved={() => void reload()}
+          // The table behind the dialog is re-read in place: the dialog stays open and shows the saved warnings.
+          onSaved={() => void refresh()}
           onClose={() => setEditingId(null)}
         />
       )}

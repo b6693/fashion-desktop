@@ -157,30 +157,38 @@ describe('parameters tab (docs/02 §8.4, BR-19)', () => {
 
 describe('base size tab (docs/02 §8.5, D-16)', () => {
   it('marks missing values and saves all values together at full precision', async () => {
-    const saveBaseValues = vi.fn(async () => ok([A, B]));
-    renderApp(`/models/${model.id}?tab=baseSize`, cardUseCases({ parameters: { list: vi.fn(async () => ok([A, B])), saveBaseValues } }));
+    const saveBaseTable = vi.fn(async () => ok({ parameters: [A, B], deactivated: 0 }));
+    renderApp(`/models/${model.id}?tab=baseSize`, cardUseCases({ parameters: { list: vi.fn(async () => ok([A, B])), saveBaseTable } }));
 
     expect(await screen.findByRole('heading', { name: fill(he.baseValues.heading, { label: '6' }) })).toBeInTheDocument();
     expect(screen.getByText(fill(he.baseValues.missingCount, { count: 1 }))).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('A – רוחב חזה'), '68,25');
     await userEvent.click(screen.getByRole('button', { name: he.app.save }));
 
-    expect(saveBaseValues).toHaveBeenCalledWith(model.id, [
-      { parameterId: A.id, baseValue: 68.25 },
-      { parameterId: B.id, baseValue: 40 },
-    ]);
+    expect(saveBaseTable).toHaveBeenCalledWith(
+      model.id,
+      {
+        rows: [
+          { parameterId: A.id, letter: 'A', baseValue: 68.25 },
+          { parameterId: B.id, letter: 'B', baseValue: 40 },
+        ],
+        added: [],
+        removed: [],
+      },
+      { confirmDuplicateLetter: false },
+    );
     expect(await screen.findByText(he.baseValues.saved)).toBeInTheDocument();
   });
 
   it('rejects text that is not a number before saving', async () => {
-    const saveBaseValues = vi.fn();
-    renderApp(`/models/${model.id}?tab=baseSize`, cardUseCases({ parameters: { list: vi.fn(async () => ok([A])), saveBaseValues } }));
+    const saveBaseTable = vi.fn();
+    renderApp(`/models/${model.id}?tab=baseSize`, cardUseCases({ parameters: { list: vi.fn(async () => ok([A])), saveBaseTable } }));
 
     await userEvent.type(await screen.findByLabelText('A – רוחב חזה'), 'abc');
     await userEvent.click(screen.getByRole('button', { name: he.app.save }));
 
     expect(screen.getByText(he.fieldErrors.invalid_number)).toBeInTheDocument();
-    expect(saveBaseValues).not.toHaveBeenCalled();
+    expect(saveBaseTable).not.toHaveBeenCalled();
   });
 
   it('the table is as wide as its content and sits with the save button at the left edge (2026-11-30)', async () => {

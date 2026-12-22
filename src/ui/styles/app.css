@@ -488,6 +488,18 @@ a.button {
   background: var(--color-surface);
 }
 
+/* Editors whose height changes while working (grading rules) open wide at the top of the screen and do not jump
+   when rows are added (2026-12-22). */
+.dialog-backdrop--top {
+  place-items: start center;
+  padding-block-start: 4vh;
+}
+
+.dialog--wide {
+  inline-size: min(52rem, 94vw);
+  max-block-size: 92vh;
+}
+
 .dialog-header {
   display: flex;
   justify-content: space-between;
@@ -905,6 +917,48 @@ a.button {
   max-inline-size: 100%;
 }
 
+/* Base size tab rows (2026-12-22): letter and new names are edited in the table; "✕" marks a row to be
+   removed on save – it stays visible, crossed out, until saved or taken back with "↺". */
+.letter-input,
+.name-input {
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+
+.letter-input {
+  inline-size: 4rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.name-input {
+  inline-size: 15rem;
+}
+
+.letter-input[aria-invalid='true'],
+.name-input[aria-invalid='true'] {
+  border-color: var(--color-fail-text);
+}
+
+.row--removed .parameter-name {
+  text-decoration: line-through;
+  color: var(--color-muted);
+}
+
+.row--removed input {
+  opacity: 0.55;
+}
+
+.row--new td {
+  background: var(--color-bg);
+}
+
+.base-values-form > .button--small {
+  margin-block: 0.5rem;
+}
+
 .table--fit .table-name-col {
   inline-size: 16rem;
 }
@@ -942,7 +996,7 @@ a.button {
 }
 
 .grading-editor {
-  margin-block: 1rem;
+  margin-block-start: 0.75rem;
 }
 
 .warning-list {
@@ -996,6 +1050,49 @@ a.button {
 .working-table .column--base {
   background: var(--color-bg);
   font-weight: 700;
+}
+
+/* Base value and grading rule beside each parameter (2026-12-22) – set apart from the size columns. */
+.working-table .info-column {
+  background: #faf8fc;
+  font-size: 0.9em;
+  text-align: start;
+}
+
+.working-table thead .info-column {
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+/* A thicker line before the first size column. */
+.working-table .info-column + :not(.info-column) {
+  border-inline-start: 2px solid var(--color-muted);
+}
+
+.rule-button {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  max-inline-size: 18rem;
+  overflow: hidden;
+  padding: 0.15rem 0.3rem;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.rule-button:hover,
+.rule-button:focus-visible {
+  background: #e7e1f1;
+}
+
+.rule-button .badge {
+  margin-inline-start: 0;
 }
 
 .cell-button {

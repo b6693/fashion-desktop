@@ -8,4 +8,6 @@ configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();
+  // Screen preferences (useStoredFlag) must not leak from one test to the next.
+  window.localStorage.clear();
 });

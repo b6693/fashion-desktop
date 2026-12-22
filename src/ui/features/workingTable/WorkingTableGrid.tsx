@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { WorkingTableView } from '../../../application/UseCases';
 import { formatMeasurement } from '../../../domain/grading/precision';
 import type { WorkingTableCell } from '../../../domain/workingTable/WorkingTableCell';
@@ -8,6 +8,13 @@ import { CorrectionIcon } from '../corrections/CorrectionLegend';
 import { correctionTypeLabel, fill } from '../labels';
 
 const t = he.workingTable;
+
+/** A column shown between the parameter and the sizes, e.g. base value and grading rule (2026-12-22). */
+export interface GridInfoColumn {
+  readonly key: string;
+  readonly header: string;
+  readonly cell: (parameterId: string) => ReactNode;
+}
 
 /** RTL: the first size is on the right, so ArrowLeft moves to the next column. */
 const MOVES: Readonly<Record<string, [number, number]>> = {
@@ -29,9 +36,12 @@ export const WorkingTableGrid = ({
   onEdit,
   onRevert,
   onSelect,
+  infoColumns = [],
 }: {
   view: WorkingTableView;
   busy: boolean;
+  /** Not part of the arrow-key navigation, which moves between value cells only. */
+  infoColumns?: readonly GridInfoColumn[];
   onEdit: (cell: WorkingTableCell, value: number) => Promise<boolean>;
   onRevert: (cell: WorkingTableCell) => Promise<boolean>;
   /** The focused cell – the target of "mark correction"; null for an empty cell. */
@@ -118,6 +128,11 @@ export const WorkingTableGrid = ({
         <thead>
           <tr>
             <th scope="col">{t.parameterColumn}</th>
+            {infoColumns.map((c) => (
+              <th key={c.key} scope="col" className="info-column">
+                {c.header}
+              </th>
+            ))}
             {view.sizes.map((s) => (
               <th key={s.modelSizeId} scope="col" className={s.id === view.baseSizeId ? 'column--base' : undefined}>
                 <bdi dir="ltr">{s.label}</bdi>
@@ -135,6 +150,11 @@ export const WorkingTableGrid = ({
                 </bdi>{' '}
                 {p.name}
               </th>
+              {infoColumns.map((c) => (
+                <td key={c.key} className="info-column">
+                  {c.cell(p.id)}
+                </td>
+              ))}
               {view.sizes.map((s, col) => {
                 const cell = cellOf(p.id, s.modelSizeId);
                 const label = fill(t.cellLabel, { letter: p.letter, size: s.label });

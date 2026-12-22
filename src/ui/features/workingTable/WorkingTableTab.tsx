@@ -10,6 +10,7 @@ import { he } from '../../i18n/he';
 import { errorMessage } from '../../lib/errorMessages';
 import { formatDateTime } from '../../lib/format';
 import { useAsyncResult } from '../../lib/useAsyncResult';
+import { useStoredFlag } from '../../lib/useStoredFlag';
 import { useSubmit } from '../../lib/useSubmit';
 import { useUseCases } from '../../ServicesProvider';
 import { CorrectionDialog } from '../corrections/CorrectionDialog';
@@ -18,6 +19,7 @@ import { fill } from '../labels';
 import { CreateVersionDialog } from '../versions/CreateVersionDialog';
 import { CalculationReport } from './CalculationReport';
 import { TableCopy } from '../tableCopy/TableCopy';
+import { useGradingColumns } from './useGradingColumns';
 import { WorkingTableGrid } from './WorkingTableGrid';
 
 const t = he.workingTable;
@@ -44,6 +46,9 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
     const result = await useCases.workingTable.get(modelId);
     if (result.ok) setFresh(result.value);
   };
+  // Base value and grading rule next to every parameter, shown by default; the choice is remembered (2026-12-22).
+  const [showGrading, setShowGrading] = useStoredFlag('workingTable.showGrading', true);
+  const grading = useGradingColumns(modelId, () => void refresh());
 
   const calculate = async (mode: CalculationMode) => {
     const result = await action.submit(() => useCases.workingTable.calculate(modelId, mode));
@@ -125,10 +130,16 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
       ) : (
         <>
           {view.missingCells > 0 && <p className="notice">{fill(t.notUpToDate, { count: view.missingCells })}</p>}
+          <label className="checkbox">
+            <input type="checkbox" checked={showGrading} onChange={(e) => setShowGrading(e.target.checked)} />
+            {t.showGrading}
+          </label>
+          {showGrading && grading.failed && <p className="muted">{t.gradingFailed}</p>}
           <TableCopy copy={(kind) => useCases.workingTable.copyTable(modelId, kind)}>
             <WorkingTableGrid
               view={view}
               busy={action.submitting}
+              infoColumns={showGrading ? grading.columns : []}
               onEdit={(cell, value) => change(() => useCases.workingTable.editCell(cell.id, value), t.edited)}
               onRevert={(cell) => change(() => useCases.workingTable.revertCell(cell.id), t.reverted)}
               onSelect={(cell) => setSelectedId(cell?.id ?? null)}
@@ -137,6 +148,7 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
           <CorrectionLegend />
         </>
       )}
+      {grading.dialog}
       {marking && selected && (
         <CorrectionDialog cell={selected} cellLabel={selectedLabel} onClose={() => setMarking(false)} onSaved={(message) => void afterDialog(message)} />
       )}

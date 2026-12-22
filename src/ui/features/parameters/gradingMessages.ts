@@ -1,3 +1,4 @@
+import type { GradingOverview, ParameterGrading } from '../../../application/UseCases';
 import type { BlockingIssue } from '../../../domain/grading/integrity';
 import { formatIncrement } from '../../../domain/grading/precision';
 import type { GradingIssue, GradingMethod, GradingWarning, SizeSpan } from '../../../domain/grading/rules';
@@ -35,6 +36,20 @@ export const warningMessage = (warning: GradingWarning): string => {
 };
 
 export const methodLabel = (method: GradingMethod | null): string => (method ? he.grading.methods[method] : he.grading.noMethod);
+
+/** Rule state shown next to a parameter: missing (cannot be calculated), warning, or ok. */
+export const gradingStatus = (g: ParameterGrading): keyof typeof he.grading.status => (g.issues.length > 0 ? 'missing' : g.warnings.length > 0 ? 'warning' : 'ok');
+
+/** Issues and warnings of a parameter, one per line – the tooltip of its state. */
+export const gradingProblems = (g: ParameterGrading): string => [...g.issues.map(issueMessage), ...g.warnings.map(warningMessage)].join('\n');
+
+/** The rule summary of one parameter of the overview (manual rules with "→", ranges with "–"). */
+export const parameterRuleSummary = (g: ParameterGrading, overview: GradingOverview): string => {
+  const p = g.parameter;
+  const rows = p.gradingMethod === 'range' ? g.ranges : p.gradingMethod === 'manual' ? g.manual : [];
+  const labels = new Map(overview.sizes.map((s) => [s.id, s.label]));
+  return ruleSummary(p.gradingMethod, p.fixedIncrement, rows, (id) => labels.get(id) ?? '?', p.gradingMethod === 'manual' ? '→' : '–');
+};
 
 /** Rule summary for the overview (docs/02-ui-spec.md §8.6), e.g. "+3" or "3–8: +3, 8–12: +2". */
 export const ruleSummary = (

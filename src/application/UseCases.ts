@@ -217,6 +217,41 @@ export interface BaseValueInput {
   readonly baseValue: number | null;
 }
 
+/** A parameter that is already in the base size table: its letter can change with its value. */
+export interface BaseTableRowInput {
+  readonly parameterId: string;
+  readonly letter: string;
+  /** null clears the value. */
+  readonly baseValue: number | null;
+}
+
+/** A parameter added in the base size table ("+"). */
+export interface BaseTableNewRowInput {
+  readonly letter: string;
+  readonly name: string;
+  /** Set when the name is a library name (BR-19). */
+  readonly dictionaryId?: string | null;
+  readonly baseValue: number | null;
+}
+
+/**
+ * The base size table saved as one (docs/02-ui-spec.md §8.5, 2026-12-22): letters and values of the listed
+ * parameters, new parameters and parameters removed with "✕". Field errors: `letters.<id>`, `baseValues.<id>`,
+ * `added.<index>.<letter|name|dictionaryId|baseValue>`, `removed.<id>`.
+ */
+export interface BaseTableInput {
+  readonly rows: readonly BaseTableRowInput[];
+  readonly added: readonly BaseTableNewRowInput[];
+  /** Removed like "delete" in the parameters tab – softly when used in a version (BR-19). */
+  readonly removed: readonly string[];
+}
+
+export interface BaseTableResult {
+  readonly parameters: ModelParameter[];
+  /** Removed parameters kept softly because a version uses them (BR-19). */
+  readonly deactivated: number;
+}
+
 /** Parameters of one model (BR-19; docs/02-ui-spec.md §8.4–8.5). */
 export interface ParameterUseCases {
   /** Parameters that are not removed, in order. */
@@ -229,6 +264,11 @@ export interface ParameterUseCases {
   delete(id: string): Promise<Result<RemovalOutcome>>;
   /** Saves the base values of several parameters together (docs/02-ui-spec.md §8.5). */
   saveBaseValues(modelId: string, values: readonly BaseValueInput[]): Promise<Result<ModelParameter[]>>;
+  /**
+   * The base size tab: letters, values, added and removed parameters in one transaction. A letter that is new or
+   * changed and equals another letter fails with reason "duplicate_letter" unless confirmed [BP §38.10].
+   */
+  saveBaseTable(modelId: string, input: BaseTableInput, options?: ParameterWriteOptions): Promise<Result<BaseTableResult>>;
   /** BR-08d – what is missing before calculation. */
   checkIntegrity(modelId: string): Promise<Result<IntegrityReport>>;
 }

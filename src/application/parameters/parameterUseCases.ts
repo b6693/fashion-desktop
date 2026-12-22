@@ -10,6 +10,7 @@ import {
   type ParameterInput,
 } from '../../domain/parameters/ModelParameter';
 import { moveItem } from '../../domain/sizes/ModelSize';
+import type { RemovalOutcome } from '../../domain/sizes/Size';
 import { AppErrorException, appError } from '../../shared/AppError';
 import type { Uuid } from '../../shared/ids';
 import type { IsoDateTime } from '../../shared/time';
@@ -17,7 +18,7 @@ import type { Repositories, UnitOfWork } from '../../ports/UnitOfWork';
 import type { Clock } from '../../ports/services/Clock';
 import type { IdGenerator } from '../../ports/services/IdGenerator';
 import type { Logger } from '../../ports/services/Logger';
-import type { ParameterUseCases, ParameterWriteOptions } from '../UseCases';
+import type { BaseTableInput, BaseTableResult, ParameterUseCases, ParameterWriteOptions } from '../UseCases';
 import { createRunner, notFound, validationFailed } from '../common/useCaseRunner';
 import { loadGradingContext, rulesOf } from './gradingContext';
 
@@ -43,9 +44,55 @@ const requireModel = async (repos: Repositories, modelId: string) => {
 };
 
 /**
- * Validates the input and its references. A library entry stays linked only while the name is the
- * entry's name (the name is copied – BR-19); an inactive entry can be kept but not newly chosen.
+ * A library entry stays linked only while the name is the entry's name (the name is copied – BR-19); an
+ * inactive entry can be kept but not newly chosen. Problems go to `errors[field]`.
  */
+const linkDictionary = async (
+  repos: Repositories,
+  fields: ParameterFields,
+  currentDictionaryId: string | null,
+  errors: FieldErrors,
+  field: string,
+): Promise<string | null> => {
+  if (fields.dictionaryId === null) return null;
+  const entry = await repos.parameterDictionary.get(fields.dictionaryId);
+  if (entry === null) errors[field] = 'not_found';
+  else if (!entry.isActive && entry.id !== currentDictionaryId) errors[field] = 'inactive';
+  else if (sameName(entry.name, fields.name)) return entry.id;
+  return null;
+};
+
+const duplicateLetter = (other: { letter: string; name: string }) =>
+  new AppErrorException(appError('VALIDATION_FAILED', 'duplicate_letter', { reason: 'duplicate_letter', letter: other.letter, parameterName: other.name }));
+
+/** BR-19: a parameter copied into a version is removed softly – the version keeps pointing at it. */
+const removeParameter = async (repos: Repositories, parameter: ModelParameter, now: IsoDateTime): Promise<RemovalOutcome> => {
+  const used = await repos.versions.isParameterUsed(parameter.id);
+  if (used) await repos.parameters.update({ ...parameter, removedAt: now, updatedAt: now });
+  else await repos.parameters.delete(parameter.id);
+  return used ? 'deactivated' : 'deleted';
+};
+
+const newParameter = (id: Uuid, modelId: string, fields: ParameterFields, sortOrder: number, baseValue: number | null, now: IsoDateTime): ModelParameter => ({
+  id,
+  modelId: modelId as Uuid,
+  letter: fields.letter,
+  name: fields.name,
+  dictionaryId: fields.dictionaryId as Uuid | null,
+  sortOrder,
+  source: 'manual',
+  sourceMasterParameterId: null,
+  sourceModelParameterId: null,
+  baseValue,
+  gradingMethod: null,
+  fixedIncrement: null,
+  notes: fields.notes,
+  removedAt: null,
+  createdAt: now,
+  updatedAt: now,
+});
+
+/** Validates the input and its references (see linkDictionary). */
 const prepare = async (
   repos: Repositories,
   modelId: string,
@@ -54,24 +101,14 @@ const prepare = async (
   current: ModelParameter | null,
 ): Promise<ParameterFields> => {
   const { fields, errors } = validateParameterInput(input);
-  let dictionaryId = fields.dictionaryId;
-  if (dictionaryId !== null) {
-    const entry = await repos.parameterDictionary.get(dictionaryId);
-    if (entry === null) errors['dictionaryId'] = 'not_found';
-    else if (!entry.isActive && entry.id !== current?.dictionaryId) errors['dictionaryId'] = 'inactive';
-    else if (!sameName(entry.name, fields.name)) dictionaryId = null;
-  }
+  const dictionaryId = await linkDictionary(repos, fields, current?.dictionaryId ?? null, errors, 'dictionaryId');
   if (hasErrors(errors)) throw validationFailed(errors);
 
   // [BP §38.10]: a duplicate letter needs explicit confirmation.
   if (!options.confirmDuplicateLetter) {
     const others = await repos.parameters.listByModel(modelId);
     const duplicate = others.find((p) => p.id !== current?.id && sameLetter(p.letter, fields.letter));
-    if (duplicate) {
-      throw new AppErrorException(
-        appError('VALIDATION_FAILED', 'duplicate_letter', { reason: 'duplicate_letter', letter: duplicate.letter, parameterName: duplicate.name }),
-      );
-    }
+    if (duplicate) throw duplicateLetter(duplicate);
   }
   return { ...fields, dictionaryId };
 };
@@ -80,6 +117,98 @@ const renumber = async (repos: Repositories, parameters: readonly ModelParameter
   for (const [position, parameter] of parameters.entries()) {
     if (parameter.sortOrder !== position + 1) await repos.parameters.update({ ...parameter, sortOrder: position + 1, updatedAt: now });
   }
+};
+
+/** One line of the base size table after validation; `letterChanged` = new or edited letter. */
+interface TableLine {
+  readonly key: string;
+  readonly letter: string;
+  readonly name: string;
+  readonly letterChanged: boolean;
+}
+
+/** [BP §38.10] in the base size table: only a new or edited letter asks – twins confirmed earlier do not ask again. */
+const findDuplicate = (lines: readonly TableLine[]): TableLine | null => {
+  for (const line of lines) {
+    if (!line.letterChanged) continue;
+    const other = lines.find((o) => o.key !== line.key && sameLetter(o.letter, line.letter));
+    if (other) return other;
+  }
+  return null;
+};
+
+const saveBaseTable = async (
+  repos: Repositories,
+  modelId: string,
+  input: BaseTableInput,
+  options: ParameterWriteOptions,
+  now: IsoDateTime,
+  newId: () => Uuid,
+): Promise<BaseTableResult> => {
+  await requireModel(repos, modelId);
+  const current = await repos.parameters.listByModel(modelId);
+  const byId = new Map<string, ModelParameter>(current.map((p) => [p.id, p]));
+  const removed = new Set(input.removed);
+  const errors: FieldErrors = {};
+  for (const id of removed) if (!byId.has(id)) errors[`removed.${id}`] = 'not_found';
+
+  const edits = new Map<string, { letter: string; baseValue: number | null }>();
+  for (const row of input.rows) {
+    const parameter = byId.get(row.parameterId);
+    if (parameter === undefined) {
+      errors[`baseValues.${row.parameterId}`] = 'not_found';
+      continue;
+    }
+    if (removed.has(parameter.id)) continue;
+    const { fields, errors: found } = validateParameterInput({ letter: row.letter, name: parameter.name });
+    if (found['letter']) errors[`letters.${parameter.id}`] = found['letter'];
+    const problem = validateBaseValue(row.baseValue);
+    if (problem !== null) errors[`baseValues.${parameter.id}`] = problem;
+    edits.set(parameter.id, { letter: fields.letter, baseValue: row.baseValue });
+  }
+
+  const added: { fields: ParameterFields; baseValue: number | null }[] = [];
+  for (const [index, row] of input.added.entries()) {
+    const { fields, errors: found } = validateParameterInput({ letter: row.letter, name: row.name, dictionaryId: row.dictionaryId ?? null });
+    for (const [field, code] of Object.entries(found)) errors[`added.${index}.${field}`] = code;
+    const dictionaryId = await linkDictionary(repos, fields, null, errors, `added.${index}.dictionaryId`);
+    const problem = validateBaseValue(row.baseValue);
+    if (problem !== null) errors[`added.${index}.baseValue`] = problem;
+    added.push({ fields: { ...fields, dictionaryId }, baseValue: row.baseValue });
+  }
+  if (hasErrors(errors)) throw validationFailed(errors);
+
+  if (!options.confirmDuplicateLetter) {
+    const lines: TableLine[] = [
+      ...current
+        .filter((p) => !removed.has(p.id))
+        .map((p) => {
+          const letter = edits.get(p.id)?.letter ?? p.letter;
+          return { key: p.id, letter, name: p.name, letterChanged: letter !== p.letter };
+        }),
+      ...added.map((a, index) => ({ key: `added.${index}`, letter: a.fields.letter, name: a.fields.name, letterChanged: true })),
+    ];
+    const duplicate = findDuplicate(lines);
+    if (duplicate) throw duplicateLetter(duplicate);
+  }
+
+  let deactivated = 0;
+  for (const id of removed) {
+    const parameter = byId.get(id);
+    if (parameter && (await removeParameter(repos, parameter, now)) === 'deactivated') deactivated += 1;
+  }
+  for (const parameter of current) {
+    const edit = edits.get(parameter.id);
+    if (edit && (edit.letter !== parameter.letter || edit.baseValue !== parameter.baseValue)) {
+      await repos.parameters.update({ ...parameter, letter: edit.letter, baseValue: edit.baseValue, updatedAt: now });
+    }
+  }
+  const kept = await repos.parameters.listByModel(modelId);
+  for (const [index, row] of added.entries()) {
+    await repos.parameters.insert(newParameter(newId(), modelId, row.fields, kept.length + index + 1, row.baseValue, now));
+  }
+  await renumber(repos, await repos.parameters.listByModel(modelId), now);
+  return { parameters: await repos.parameters.listByModel(modelId), deactivated };
 };
 
 export const makeParameterUseCases = ({ uow, clock, ids, logger }: ParameterDeps): ParameterUseCases => {
@@ -100,25 +229,7 @@ export const makeParameterUseCases = ({ uow, clock, ids, logger }: ParameterDeps
           await requireModel(repos, modelId);
           const fields = await prepare(repos, modelId, input, options, null);
           const existing = await repos.parameters.listByModel(modelId);
-          const now = clock.now();
-          const parameter: ModelParameter = {
-            id: ids.newId(),
-            modelId: modelId as Uuid,
-            letter: fields.letter,
-            name: fields.name,
-            dictionaryId: fields.dictionaryId as Uuid | null,
-            sortOrder: existing.length + 1,
-            source: 'manual',
-            sourceMasterParameterId: null,
-            sourceModelParameterId: null,
-            baseValue: null,
-            gradingMethod: null,
-            fixedIncrement: null,
-            notes: fields.notes,
-            removedAt: null,
-            createdAt: now,
-            updatedAt: now,
-          };
+          const parameter = newParameter(ids.newId(), modelId, fields, existing.length + 1, null, clock.now());
           await repos.parameters.insert(parameter);
           logger.info('parameter created', { modelId, parameterId: parameter.id });
           return parameter;
@@ -159,13 +270,19 @@ export const makeParameterUseCases = ({ uow, clock, ids, logger }: ParameterDeps
         uow.run(async (repos) => {
           const parameter = await requireParameter(repos, id);
           const now = clock.now();
-          // BR-19: a parameter copied into a version is removed softly – the version keeps pointing at it.
-          const used = await repos.versions.isParameterUsed(id);
-          if (used) await repos.parameters.update({ ...parameter, removedAt: now, updatedAt: now });
-          else await repos.parameters.delete(id);
+          const outcome = await removeParameter(repos, parameter, now);
           await renumber(repos, await repos.parameters.listByModel(parameter.modelId), now);
-          logger.info(used ? 'parameter removed softly' : 'parameter deleted', { modelId: parameter.modelId, parameterId: id });
-          return used ? ('deactivated' as const) : ('deleted' as const);
+          logger.info(outcome === 'deactivated' ? 'parameter removed softly' : 'parameter deleted', { modelId: parameter.modelId, parameterId: id });
+          return outcome;
+        }),
+      ),
+
+    saveBaseTable: (modelId, input, options = {}) =>
+      run('parameters.saveBaseTable', () =>
+        uow.run(async (repos) => {
+          const result = await saveBaseTable(repos, modelId, input, options, clock.now(), () => ids.newId());
+          logger.info('base table saved', { modelId, rows: input.rows.length, added: input.added.length, removed: input.removed.length });
+          return result;
         }),
       ),
 

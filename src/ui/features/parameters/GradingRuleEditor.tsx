@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { GRADING_METHODS, type GradingMethod, type GradingRulesInput } from '../../../domain/grading/rules';
 import type { GradingOverview, ParameterGrading } from '../../../application/UseCases';
+import { Dialog } from '../../components/Dialog';
 import { SelectField } from '../../components/FormFields';
 import { ActionError } from '../../components/StatusViews';
 import { useToast } from '../../components/Toast';
@@ -20,16 +21,22 @@ const pairKey = (from: string, to: string) => `${from}>${to}`;
 let lastRowKey = 0;
 const newKey = () => `row-${(lastRowKey += 1)}`;
 
-/** Method and rules of one parameter (docs/02-ui-spec.md §8.6; BR-08, D-15, D-19), saved together. */
+/**
+ * Method and rules of one parameter (docs/02-ui-spec.md §8.6; BR-08, D-15, D-19), saved together. A dialog at the
+ * top of the screen (2026-12-22), opened from the grading rules tab and from the working table.
+ */
 export const GradingRuleEditor = ({
   overview,
   grading,
   onSaved,
+  onRecalculated,
   onClose,
 }: {
   overview: GradingOverview;
   grading: ParameterGrading;
   onSaved: () => void;
+  /** After "recalculate parameter" changed the working table. */
+  onRecalculated?: () => void;
   onClose: () => void;
 }) => {
   const useCases = useUseCases();
@@ -63,6 +70,7 @@ export const GradingRuleEditor = ({
   const recalculate = async () => {
     const result = await submit(() => useCases.workingTable.calculateParameter(parameter.id));
     if (!result?.ok) return;
+    onRecalculated?.();
     const failure = result.value.failed[0] ?? null;
     if (result.value.blocking.length === 0 && failure === null) {
       toast(fill(he.workingTable.parameterRecalculated, { updated: result.value.updated, kept: result.value.manualKept }));
@@ -96,9 +104,8 @@ export const GradingRuleEditor = ({
   };
 
   return (
-    <section className="panel grading-editor" aria-label={fill(t.editorTitle, { letter: parameter.letter, name: parameter.name })}>
-      <h3>{fill(t.editorTitle, { letter: parameter.letter, name: parameter.name })}</h3>
-      <form onSubmit={onSubmit} noValidate>
+    <Dialog title={fill(t.editorTitle, { letter: parameter.letter, name: parameter.name })} onClose={onClose} wide>
+      <form className="grading-editor" onSubmit={onSubmit} noValidate>
         <SelectField
           label={t.method}
           value={method}
@@ -184,7 +191,7 @@ export const GradingRuleEditor = ({
           </ul>
         )}
         {error?.code !== 'VALIDATION_FAILED' && <ActionError error={error} />}
-        <div className="form-actions">
+        <div className="dialog-actions">
           <button type="submit" className="button" disabled={submitting}>
             {submitting ? he.app.saving : he.app.save}
           </button>
@@ -192,10 +199,10 @@ export const GradingRuleEditor = ({
             {he.workingTable.recalculateParameter}
           </button>
           <button type="button" className="button button--secondary" onClick={onClose}>
-            {he.app.close}
+            {t.closeEditor}
           </button>
         </div>
       </form>
-    </section>
+    </Dialog>
   );
 };

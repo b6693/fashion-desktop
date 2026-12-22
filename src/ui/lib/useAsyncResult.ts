@@ -13,12 +13,19 @@ const toState = <T>(result: Result<T>): AsyncState<T> =>
 /** Use cases return Results; an unexpected rejection still ends in the error state, never unhandled. */
 const settle = <T>(load: () => Promise<Result<T>>): Promise<Result<T>> => load().catch((cause: unknown) => err(toAppError(cause)));
 
-/** Runs a use case on mount, when `load` changes and on `reload`; exposes loading / error / success. */
+/**
+ * Runs a use case on mount, when `load` changes and on `reload`; exposes loading / error / success.
+ * `refresh` re-reads without the loading state, so what is on screen (an open dialog, focus) stays in place.
+ */
 export const useAsyncResult = <T>(load: () => Promise<Result<T>>) => {
   const [state, setState] = useState<AsyncState<T>>({ status: 'loading' });
 
   const reload = useCallback(async () => {
     setState({ status: 'loading' });
+    setState(toState(await settle(load)));
+  }, [load]);
+
+  const refresh = useCallback(async () => {
     setState(toState(await settle(load)));
   }, [load]);
 
@@ -32,5 +39,5 @@ export const useAsyncResult = <T>(load: () => Promise<Result<T>>) => {
     };
   }, [load]);
 
-  return { state, reload };
+  return { state, reload, refresh };
 };
