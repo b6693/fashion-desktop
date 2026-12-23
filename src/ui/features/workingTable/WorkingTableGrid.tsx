@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { WorkingTableView } from '../../../application/UseCases';
+import type { WorkingTableParameter, WorkingTableView } from '../../../application/UseCases';
 import { formatMeasurement } from '../../../domain/grading/precision';
 import type { WorkingTableCell } from '../../../domain/workingTable/WorkingTableCell';
 import { he } from '../../i18n/he';
@@ -37,11 +37,14 @@ export const WorkingTableGrid = ({
   onRevert,
   onSelect,
   infoColumns = [],
+  renderParameter,
 }: {
   view: WorkingTableView;
   busy: boolean;
   /** Not part of the arrow-key navigation, which moves between value cells only. */
   infoColumns?: readonly GridInfoColumn[];
+  /** The content of a row's parameter cell (e.g. edit and remove buttons); by default its letter and name. */
+  renderParameter?: ((parameter: WorkingTableParameter) => ReactNode) | undefined;
   onEdit: (cell: WorkingTableCell, value: number) => Promise<boolean>;
   onRevert: (cell: WorkingTableCell) => Promise<boolean>;
   /** The focused cell – the target of "mark correction"; null for an empty cell. */
@@ -145,10 +148,16 @@ export const WorkingTableGrid = ({
           {view.parameters.map((p, row) => (
             <tr key={p.id}>
               <th scope="row">
-                <bdi dir="ltr" className="parameter-letter">
-                  {p.letter}
-                </bdi>{' '}
-                {p.name}
+                {renderParameter ? (
+                  renderParameter(p)
+                ) : (
+                  <>
+                    <bdi dir="ltr" className="parameter-letter">
+                      {p.letter}
+                    </bdi>{' '}
+                    {p.name}
+                  </>
+                )}
               </th>
               {infoColumns.map((c) => (
                 <td key={c.key} className="info-column">

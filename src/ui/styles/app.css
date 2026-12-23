@@ -1095,6 +1095,54 @@ a.button {
   margin-inline-start: 0;
 }
 
+/* Editing parameters in the working table (2026-12-23): the parameter and its base value are buttons that look like
+   text until pointed at; "✕" removes the parameter; "+" sits under the table. */
+.parameter-cell {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.parameter-button,
+.value-button {
+  padding: 0.15rem 0.3rem;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.value-button {
+  min-inline-size: 3.5rem;
+}
+
+.parameter-button:hover,
+.parameter-button:focus-visible,
+.value-button:hover,
+.value-button:focus-visible {
+  background: #e7e1f1;
+}
+
+.value-button--missing .badge {
+  margin-inline-start: 0;
+}
+
+.number-input--cell {
+  inline-size: 5rem;
+  padding: 0.15rem 0.3rem;
+}
+
+.parameter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-block: 0.25rem 0.75rem;
+}
+
 .cell-button {
   inline-size: 100%;
   min-inline-size: 4rem;

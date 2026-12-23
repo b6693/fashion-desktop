@@ -19,7 +19,7 @@ import { fill } from '../labels';
 import { CreateVersionDialog } from '../versions/CreateVersionDialog';
 import { CalculationReport } from './CalculationReport';
 import { TableCopy } from '../tableCopy/TableCopy';
-import { useGradingColumns } from './useGradingColumns';
+import { useParameterEditing } from './useParameterEditing';
 import { WorkingTableGrid } from './WorkingTableGrid';
 
 const t = he.workingTable;
@@ -46,9 +46,10 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
     const result = await useCases.workingTable.get(modelId);
     if (result.ok) setFresh(result.value);
   };
-  // Base value and grading rule next to every parameter, shown by default; the choice is remembered (2026-12-22).
-  const [showGrading, setShowGrading] = useStoredFlag('workingTable.showGrading', true);
-  const grading = useGradingColumns(modelId, () => void refresh());
+  // Base value, grading rule and editing of every parameter, on its own row (2026-12-22/23); shown by default and
+  // the choice is remembered.
+  const [editing, setEditing] = useStoredFlag('workingTable.showGrading', true);
+  const parameters = useParameterEditing(modelId, refresh);
 
   const calculate = async (mode: CalculationMode) => {
     const result = await action.submit(() => useCases.workingTable.calculate(modelId, mode));
@@ -73,7 +74,15 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
   if (state.status === 'loading') return <LoadingView />;
   if (state.status === 'error') return <ErrorView error={state.error} onRetry={reload} />;
   const view = fresh ?? state.value;
-  if (view.parameters.length === 0) return <EmptyView message={t.noParameters} />;
+  if (view.parameters.length === 0) {
+    return (
+      <section aria-label={t.title}>
+        <EmptyView message={t.noParameters} />
+        {parameters.addButton}
+        {parameters.dialog}
+      </section>
+    );
+  }
   if (view.sizes.length === 0) return <EmptyView message={t.noSizes} />;
   const calculatedOnce = view.cells.length > 0;
   const selected = view.cells.find((c) => c.id === selectedId) ?? null;
@@ -89,6 +98,17 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
     toast(message);
     await refresh();
   };
+  const grid = (
+    <WorkingTableGrid
+      view={view}
+      busy={action.submitting}
+      infoColumns={editing ? parameters.columns : []}
+      renderParameter={editing ? parameters.renderParameter : undefined}
+      onEdit={(cell, value) => change(() => useCases.workingTable.editCell(cell.id, value), t.edited)}
+      onRevert={(cell) => change(() => useCases.workingTable.revertCell(cell.id), t.reverted)}
+      onSelect={(cell) => setSelectedId(cell?.id ?? null)}
+    />
+  );
 
   return (
     <section aria-label={t.title}>
@@ -125,30 +145,23 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
       </div>
       {!confirmReset && <ActionError error={action.error} />}
       {summary && <CalculationReport summary={summary} />}
-      {!calculatedOnce ? (
-        <EmptyView message={t.notCalculated} />
-      ) : (
-        <>
-          {view.missingCells > 0 && <p className="notice">{fill(t.notUpToDate, { count: view.missingCells })}</p>}
-          <label className="checkbox">
-            <input type="checkbox" checked={showGrading} onChange={(e) => setShowGrading(e.target.checked)} />
-            {t.showGrading}
-          </label>
-          {showGrading && grading.failed && <p className="muted">{t.gradingFailed}</p>}
-          <TableCopy copy={(kind) => useCases.workingTable.copyTable(modelId, kind)}>
-            <WorkingTableGrid
-              view={view}
-              busy={action.submitting}
-              infoColumns={showGrading ? grading.columns : []}
-              onEdit={(cell, value) => change(() => useCases.workingTable.editCell(cell.id, value), t.edited)}
-              onRevert={(cell) => change(() => useCases.workingTable.revertCell(cell.id), t.reverted)}
-              onSelect={(cell) => setSelectedId(cell?.id ?? null)}
-            />
-          </TableCopy>
-          <CorrectionLegend />
-        </>
+      {!calculatedOnce && <EmptyView message={t.notCalculated} />}
+      {calculatedOnce && view.missingCells > 0 && <p className="notice">{fill(t.notUpToDate, { count: view.missingCells })}</p>}
+      <label className="checkbox">
+        <input type="checkbox" checked={editing} onChange={(e) => setEditing(e.target.checked)} />
+        {t.showGrading}
+      </label>
+      {editing && parameters.failed && <p className="muted">{t.gradingFailed}</p>}
+      {/* Before the first calculation the rows are shown only for editing the parameters – there is nothing to copy. */}
+      {calculatedOnce ? <TableCopy copy={(kind) => useCases.workingTable.copyTable(modelId, kind)}>{grid}</TableCopy> : editing && grid}
+      {editing && (
+        <div className="parameter-actions">
+          {parameters.addButton}
+          <span className="field-hint">{t.parametersHint}</span>
+        </div>
       )}
-      {grading.dialog}
+      {calculatedOnce && <CorrectionLegend />}
+      {parameters.dialog}
       {marking && selected && (
         <CorrectionDialog cell={selected} cellLabel={selectedLabel} onClose={() => setMarking(false)} onSaved={(message) => void afterDialog(message)} />
       )}

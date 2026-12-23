@@ -86,40 +86,45 @@ const standardOverview = () =>
 
 const cardUseCases = (overrides: Parameters<typeof mockUseCases>[0] = {}) => mockUseCases({ models: { get: vi.fn(async () => ok(model)) }, ...overrides });
 
+const columns = LABELS.map((label, i) => ({ id: sizes[i]?.id ?? '', label, generalOrder: i + 1, modelSizeId: uuid(500 + i) }));
+const cell = (p: ModelParameter, i: number): WorkingTableCell => ({
+  id: uuid(600 + p.sortOrder * 10 + i),
+  modelId: model.id,
+  modelParameterId: p.id,
+  modelSizeId: (columns[i]?.modelSizeId ?? '') as Uuid,
+  computedValue: 50 + i,
+  finalValue: 50 + i,
+  isManuallyEdited: false,
+  correctionType: null,
+  correctionNote: null,
+  calculatedAt: T,
+  createdAt: T,
+  updatedAt: T,
+});
+const tableOf = (parameters: ModelParameter[], calculated = true): WorkingTableView => ({
+  sizes: columns,
+  baseSizeId: sizeId('6'),
+  parameters: parameters.map(({ id, letter, name }) => ({ id, letter, name })),
+  cells: calculated ? parameters.flatMap((p) => LABELS.map((_, i) => cell(p, i))) : [],
+  lastCalculatedAt: calculated ? T : null,
+  missingCells: calculated ? 0 : parameters.length * LABELS.length,
+  manualCount: 0,
+});
+const table = tableOf([A, B, C]);
+const openTable = (workingTable: Partial<UseCases['workingTable']> = {}, overrides: Parameters<typeof mockUseCases>[0] = {}) =>
+  renderApp(
+    `/models/${model.id}?tab=workingTable`,
+    cardUseCases({
+      workingTable: { get: vi.fn(async () => ok(table)), ...workingTable },
+      gradingRules: { overview: vi.fn(async () => ok(standardOverview())) },
+      ...overrides,
+    }),
+  );
+const rowOf = (letter: string) => screen.getAllByRole('row').find((r) => r.querySelector('th .parameter-letter')?.textContent === letter);
+
 describe('1 – base value and grading rule beside each parameter in the working table', () => {
-  const columns = LABELS.map((label, i) => ({ id: sizes[i]?.id ?? '', label, generalOrder: i + 1, modelSizeId: uuid(500 + i) }));
-  const cell = (p: ModelParameter, i: number): WorkingTableCell => ({
-    id: uuid(600 + p.sortOrder * 10 + i),
-    modelId: model.id,
-    modelParameterId: p.id,
-    modelSizeId: (columns[i]?.modelSizeId ?? '') as Uuid,
-    computedValue: 50 + i,
-    finalValue: 50 + i,
-    isManuallyEdited: false,
-    correctionType: null,
-    correctionNote: null,
-    calculatedAt: T,
-    createdAt: T,
-    updatedAt: T,
-  });
-  const table: WorkingTableView = {
-    sizes: columns,
-    baseSizeId: sizeId('6'),
-    parameters: [A, B, C].map(({ id, letter, name }) => ({ id, letter, name })),
-    cells: [A, B, C].flatMap((p) => LABELS.map((_, i) => cell(p, i))),
-    lastCalculatedAt: T,
-    missingCells: 0,
-    manualCount: 0,
-  };
   const open = (extra: Partial<UseCases['workingTable']> = {}, gradingRules: Partial<UseCases['gradingRules']> = {}) =>
-    renderApp(
-      `/models/${model.id}?tab=workingTable`,
-      cardUseCases({
-        workingTable: { get: vi.fn(async () => ok(table)), ...extra },
-        gradingRules: { overview: vi.fn(async () => ok(standardOverview())), ...gradingRules },
-      }),
-    );
-  const rowOf = (letter: string) => screen.getAllByRole('row').find((r) => r.querySelector('th .parameter-letter')?.textContent === letter);
+    openTable(extra, { gradingRules: { overview: vi.fn(async () => ok(standardOverview())), ...gradingRules } });
 
   it('shows the base value and the rule on the parameter row, between the name and the sizes', async () => {
     open();
@@ -316,5 +321,117 @@ describe('3 – base size tab: letters, "✕" and "+" (a model made from a maste
 
     const rowA = screen.getByLabelText(fill(he.baseValues.letterLabel, { name: A.name })).closest('tr') as HTMLElement;
     expect(await within(rowA).findByText(he.fieldErrors.too_long)).toBeInTheDocument();
+  });
+});
+
+// 2026-12-23: a model made from a master often needs many changes – every parameter is edited from the working table.
+describe('4 – editing every parameter in the working table', () => {
+  const t = he.workingTable;
+  const D = parameter(4, 'D', 'מותן');
+
+  it('a click on the parameter edits its letter and name; the table is re-read', async () => {
+    const update = vi.fn<UseCases['parameters']['update']>(async () => ok({ ...A, letter: 'A1' }));
+    const get = vi.fn().mockResolvedValueOnce(ok(table)).mockResolvedValue(ok(tableOf([{ ...A, letter: 'A1' }, B, C])));
+    openTable({ get }, { parameters: { update } });
+
+    await userEvent.click(await screen.findByRole('button', { name: fill(t.editParameter, { letter: 'A', name: A.name }) }));
+    const dialog = screen.getByRole('dialog', { name: he.parameters.editParameter });
+    const letter = within(dialog).getByLabelText(new RegExp(`^${he.parameters.fields.letter}`));
+    await userEvent.clear(letter);
+    await userEvent.type(letter, 'A1');
+    await userEvent.click(within(dialog).getByRole('button', { name: he.app.save }));
+
+    expect(update).toHaveBeenCalledWith(A.id, { letter: 'A1', name: A.name, dictionaryId: null, notes: '' }, { confirmDuplicateLetter: false });
+    expect(await screen.findByText(he.parameters.updated)).toBeInTheDocument();
+    await waitFor(() => expect(rowOf('A1')).toBeDefined());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('"✕" removes a parameter after confirmation (BR-19)', async () => {
+    const remove = vi.fn<UseCases['parameters']['delete']>(async () => ok('deleted' as const));
+    const get = vi.fn().mockResolvedValueOnce(ok(table)).mockResolvedValue(ok(tableOf([A, C])));
+    openTable({ get }, { parameters: { delete: remove } });
+
+    await userEvent.click(await screen.findByRole('button', { name: fill(t.removeParameter, { letter: 'B', name: B.name }) }));
+    const confirm = screen.getByRole('dialog', { name: fill(t.removeTitle, { letter: 'B', name: B.name }) });
+    expect(confirm).toHaveTextContent(t.removeConfirm);
+    expect(remove).not.toHaveBeenCalled();
+    await userEvent.click(within(confirm).getByRole('button', { name: t.removeAction }));
+
+    expect(remove).toHaveBeenCalledWith(B.id);
+    expect(await screen.findByText(he.parameters.deleted)).toBeInTheDocument();
+    await waitFor(() => expect(rowOf('B')).toBeUndefined());
+  });
+
+  it('"+" adds a parameter; its row shows that the table is not up to date', async () => {
+    const create = vi.fn<UseCases['parameters']['create']>(async () => ok(D));
+    const withD: WorkingTableView = { ...table, parameters: [...table.parameters, { id: D.id, letter: 'D', name: D.name }], missingCells: LABELS.length };
+    const get = vi.fn().mockResolvedValueOnce(ok(table)).mockResolvedValue(ok(withD));
+    openTable({ get }, { parameters: { create } });
+
+    await userEvent.click(await screen.findByRole('button', { name: t.addParameter }));
+    const dialog = screen.getByRole('dialog', { name: he.parameters.newParameter });
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(`^${he.parameters.fields.letter}`)), 'D');
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(`^${he.parameters.fields.name}`)), D.name);
+    await userEvent.click(within(dialog).getByRole('button', { name: he.app.save }));
+
+    expect(create).toHaveBeenCalledWith(model.id, { letter: 'D', name: D.name, dictionaryId: null, notes: '' }, { confirmDuplicateLetter: false });
+    expect(await screen.findByText(fill(t.notUpToDate, { count: LABELS.length }))).toBeInTheDocument();
+    expect(rowOf('D')).toBeDefined();
+  });
+
+  it('the base value is edited in its cell: Enter saves and keeps the focus, Escape cancels', async () => {
+    const saveBaseValues = vi.fn<UseCases['parameters']['saveBaseValues']>(async () => ok([{ ...A, baseValue: 70 }, B, C]));
+    const after = overview([grading({ ...A, baseValue: 70 }), grading(B), grading(C)]);
+    const load = vi.fn().mockResolvedValueOnce(ok(standardOverview())).mockResolvedValue(ok(after));
+    openTable({}, { parameters: { saveBaseValues }, gradingRules: { overview: load } });
+
+    const label = fill(t.baseValueLabel, { letter: 'A', name: A.name });
+    await userEvent.click(await screen.findByRole('button', { name: `${label}: 68` }));
+    const input = screen.getByRole('textbox', { name: label });
+    await userEvent.clear(input);
+    await userEvent.type(input, '70{Enter}');
+
+    expect(saveBaseValues).toHaveBeenCalledWith(model.id, [{ parameterId: A.id, baseValue: 70 }]);
+    expect(await screen.findByText(t.baseValueSaved)).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toHaveAccessibleName(`${label}: 70`));
+
+    const labelB = fill(t.baseValueLabel, { letter: 'B', name: B.name });
+    await userEvent.click(screen.getByRole('button', { name: `${labelB}: ${he.baseValues.missingMark}` }));
+    await userEvent.type(screen.getByRole('textbox', { name: labelB }), '5{Escape}');
+    expect(saveBaseValues).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: `${labelB}: ${he.baseValues.missingMark}` })).toHaveFocus();
+  });
+
+  it('a value that is not a number is not saved', async () => {
+    const saveBaseValues = vi.fn<UseCases['parameters']['saveBaseValues']>();
+    openTable({}, { parameters: { saveBaseValues } });
+
+    const label = fill(t.baseValueLabel, { letter: 'A', name: A.name });
+    await userEvent.click(await screen.findByRole('button', { name: `${label}: 68` }));
+    await userEvent.type(screen.getByRole('textbox', { name: label }), 'x{Enter}');
+
+    expect(screen.getByText(he.fieldErrors.invalid_number)).toBeInTheDocument();
+    expect(saveBaseValues).not.toHaveBeenCalled();
+  });
+
+  it('before the first calculation the rows are shown for editing; with editing off – only the empty state', async () => {
+    openTable({ get: vi.fn(async () => ok(tableOf([A, B, C], false))) });
+
+    expect(await screen.findByText(t.notCalculated)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: fill(t.editRule, { letter: 'B', name: B.name }) })).toBeInTheDocument();
+    expect(rowOf('C')).toBeDefined();
+
+    await userEvent.click(screen.getByRole('checkbox', { name: t.showGrading }));
+    expect(screen.queryAllByRole('row')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: t.addParameter })).not.toBeInTheDocument();
+  });
+
+  it('a model without parameters can start here with "+"', async () => {
+    openTable({ get: vi.fn(async () => ok(tableOf([]))) });
+
+    expect(await screen.findByText(t.noParameters)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: t.addParameter }));
+    expect(screen.getByRole('dialog', { name: he.parameters.newParameter })).toBeInTheDocument();
   });
 });
