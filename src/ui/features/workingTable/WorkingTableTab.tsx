@@ -152,6 +152,7 @@ export const WorkingTableTab = ({ modelId }: { modelId: string }) => {
         {t.showGrading}
       </label>
       {editing && parameters.failed && <p className="muted">{t.gradingFailed}</p>}
+      {editing && parameters.moveError}
       {/* Before the first calculation the rows are shown only for editing the parameters – there is nothing to copy. */}
       {calculatedOnce ? <TableCopy copy={(kind) => useCases.workingTable.copyTable(modelId, kind)}>{grid}</TableCopy> : editing && grid}
       {editing && (

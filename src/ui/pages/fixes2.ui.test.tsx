@@ -435,3 +435,51 @@ describe('4 – editing every parameter in the working table', () => {
     expect(screen.getByRole('dialog', { name: he.parameters.newParameter })).toBeInTheDocument();
   });
 });
+
+// 2026-12-23: the order of the parameters is changed in the working table too.
+describe('5 – ▲▼ change the order of the parameters in the working table', () => {
+  const t = he.workingTable;
+  const names = (p: ModelParameter) => ({ letter: p.letter, name: p.name });
+  const order = () => screen.getAllByRole('row').slice(1).map((r) => r.querySelector('th .parameter-letter')?.textContent);
+  const reorderedOverview = (parameters: ModelParameter[]) => overview(parameters.map((p) => grading(p)));
+
+  it('the first cannot go up and the last cannot go down; a move re-reads the table and keeps the focus on the arrow', async () => {
+    const move = vi.fn<UseCases['parameters']['move']>(async () => ok(null));
+    const get = vi.fn().mockResolvedValueOnce(ok(table)).mockResolvedValue(ok(tableOf([B, A, C])));
+    const load = vi.fn().mockResolvedValueOnce(ok(standardOverview())).mockResolvedValue(ok(reorderedOverview([B, A, C])));
+    openTable({ get }, { parameters: { move }, gradingRules: { overview: load } });
+
+    expect(await screen.findByRole('button', { name: fill(t.moveUp, names(A)) })).toBeDisabled();
+    expect(screen.getByRole('button', { name: fill(t.moveDown, names(C)) })).toBeDisabled();
+    expect(order()).toEqual(['A', 'B', 'C']);
+
+    await userEvent.click(screen.getByRole('button', { name: fill(t.moveDown, names(A)) }));
+
+    expect(move).toHaveBeenCalledWith(A.id, 'down');
+    await waitFor(() => expect(order()).toEqual(['B', 'A', 'C']));
+    await waitFor(() => expect(screen.getByRole('button', { name: fill(t.moveDown, names(A)) })).toHaveFocus());
+    expect(screen.getByRole('button', { name: fill(t.moveUp, names(B)) })).toBeDisabled();
+  });
+
+  it('a parameter that reaches the top keeps the focus on its other arrow', async () => {
+    const move = vi.fn<UseCases['parameters']['move']>(async () => ok(null));
+    const get = vi.fn().mockResolvedValueOnce(ok(table)).mockResolvedValue(ok(tableOf([B, A, C])));
+    const load = vi.fn().mockResolvedValueOnce(ok(standardOverview())).mockResolvedValue(ok(reorderedOverview([B, A, C])));
+    openTable({ get }, { parameters: { move }, gradingRules: { overview: load } });
+
+    await userEvent.click(await screen.findByRole('button', { name: fill(t.moveUp, names(B)) }));
+
+    expect(move).toHaveBeenCalledWith(B.id, 'up');
+    await waitFor(() => expect(screen.getByRole('button', { name: fill(t.moveDown, names(B)) })).toHaveFocus());
+  });
+
+  it('a failed move is reported and the order stays', async () => {
+    const move = vi.fn<UseCases['parameters']['move']>(async () => err(appError('INTERNAL', 'disk full')));
+    openTable({}, { parameters: { move } });
+
+    await userEvent.click(await screen.findByRole('button', { name: fill(t.moveDown, names(A)) }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(order()).toEqual(['A', 'B', 'C']);
+  });
+});

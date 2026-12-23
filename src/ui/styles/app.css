@@ -1103,6 +1103,13 @@ a.button {
   align-items: center;
 }
 
+/* ▲▼ and ✕ beside the parameter: small and close together, so the row does not get much wider. */
+.parameter-cell .button--small {
+  padding-block: 0.05rem;
+  padding-inline: 0.35rem;
+  font-size: 0.8em;
+}
+
 .parameter-button,
 .value-button {
   padding: 0.15rem 0.3rem;

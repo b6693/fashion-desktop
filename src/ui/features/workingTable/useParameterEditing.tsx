@@ -1,7 +1,8 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { ParameterGrading, WorkingTableParameter } from '../../../application/UseCases';
 import type { ModelParameter } from '../../../domain/parameters/ModelParameter';
 import { ConfirmDialog } from '../../components/Dialog';
+import { ActionError } from '../../components/StatusViews';
 import { useToast } from '../../components/Toast';
 import { he } from '../../i18n/he';
 import { errorMessage } from '../../lib/errorMessages';
@@ -18,6 +19,7 @@ import type { GridInfoColumn } from './WorkingTableGrid';
 const t = he.workingTable;
 
 type Open = { readonly kind: 'rule' | 'edit' | 'remove'; readonly parameter: ModelParameter } | { readonly kind: 'add' } | null;
+type Direction = 'up' | 'down';
 
 /**
  * Every parameter of the model edited from the working table (2026-12-22/23) – a model made from a master often
@@ -32,6 +34,17 @@ export const useParameterEditing = (modelId: string, onTableChanged: () => Promi
   const { state, refresh } = useAsyncResult(load);
   const [open, setOpen] = useState<Open>(null);
   const removal = useSubmit();
+  const moving = useSubmit();
+  // After a move the row is re-drawn in its new place: the arrow that was pressed gets the focus back, so the
+  // keyboard can keep moving the same parameter (the other arrow when it reached the top / bottom).
+  const [focusAfterMove, setFocusAfterMove] = useState<{ readonly id: string; readonly direction: Direction } | null>(null);
+
+  useEffect(() => {
+    if (focusAfterMove === null) return;
+    const arrow = (direction: Direction) => document.querySelector<HTMLButtonElement>(`[data-move="${focusAfterMove.id}:${direction}"]`);
+    const pressed = arrow(focusAfterMove.direction);
+    (pressed?.disabled ? arrow(focusAfterMove.direction === 'up' ? 'down' : 'up') : pressed)?.focus();
+  }, [focusAfterMove]);
 
   const changed = async (rows: boolean) => {
     await Promise.all([refresh(), rows ? onTableChanged() : Promise.resolve()]);
@@ -40,6 +53,14 @@ export const useParameterEditing = (modelId: string, onTableChanged: () => Promi
     setOpen(null);
     toast(message);
     void changed(true);
+  };
+  /** The order of the rows is the order of the parameters everywhere (versions, export) – BR-19. */
+  const move = async (id: string, direction: Direction) => {
+    const result = await moving.submit(() => useCases.parameters.move(id, direction));
+    if (!result?.ok) return;
+    await changed(true);
+    // A new object each time, so pressing the same arrow twice focuses again.
+    setFocusAfterMove({ id, direction });
   };
 
   const addButton = (
@@ -89,7 +110,7 @@ export const useParameterEditing = (modelId: string, onTableChanged: () => Promi
           },
         ];
 
-  /** The parameter cell of a row: a click edits letter and name; "✕" removes the parameter. */
+  /** The parameter cell of a row: a click edits letter and name; ▲▼ change the order; "✕" removes the parameter. */
   const renderParameter =
     overview === null
       ? undefined
@@ -105,11 +126,27 @@ export const useParameterEditing = (modelId: string, onTableChanged: () => Promi
             </>
           );
           if (!parameter) return text;
+          const index = overview.parameters.findIndex((g) => g.parameter.id === row.id);
+          const arrow = (direction: Direction, symbol: string, label: string, disabled: boolean) => (
+            <button
+              type="button"
+              className="button button--ghost button--small row-move"
+              data-move={`${row.id}:${direction}`}
+              aria-label={fill(label, names)}
+              title={fill(label, names)}
+              disabled={disabled || moving.submitting}
+              onClick={() => void move(row.id, direction)}
+            >
+              {symbol}
+            </button>
+          );
           return (
             <span className="parameter-cell">
               <button type="button" className="parameter-button" aria-label={fill(t.editParameter, names)} title={fill(t.editParameter, names)} onClick={() => setOpen({ kind: 'edit', parameter })}>
                 {text}
               </button>
+              {arrow('up', '▲', t.moveUp, index <= 0)}
+              {arrow('down', '▼', t.moveDown, index === -1 || index === overview.parameters.length - 1)}
               <button
                 type="button"
                 className="button button--ghost button--small row-remove"
@@ -162,5 +199,12 @@ export const useParameterEditing = (modelId: string, onTableChanged: () => Promi
     );
   }
 
-  return { columns, renderParameter, addButton, dialog, failed: state.status === 'error' };
+  return {
+    columns,
+    renderParameter,
+    addButton,
+    dialog,
+    moveError: moving.error ? <ActionError error={moving.error} /> : null,
+    failed: state.status === 'error',
+  };
 };
