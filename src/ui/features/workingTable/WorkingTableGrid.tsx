@@ -16,12 +16,12 @@ export interface GridInfoColumn {
   readonly cell: (parameterId: string) => ReactNode;
 }
 
-/** RTL: the first size is on the right, so ArrowLeft moves to the next column. */
+/** The table is laid out like the export (D-11): the first size on the left, so ArrowRight moves to the next column. */
 const MOVES: Readonly<Record<string, [number, number]>> = {
   ArrowUp: [-1, 0],
   ArrowDown: [1, 0],
-  ArrowLeft: [0, 1],
-  ArrowRight: [0, -1],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
 };
 
 /**
@@ -29,6 +29,8 @@ const MOVES: Readonly<Record<string, [number, number]>> = {
  * model order, the base size column highlighted. Values are shown rounded to 0.01 without trailing zeros (D-16); a manually
  * edited cell has an icon with an accessible label and shows the computed value as a tooltip (AT-11).
  * A correction mark is a grey / yellow background with an icon, its type in the label and its note as a tooltip (D-05).
+ * Direction like the export (D-11, 2026-12-24): parameters on the left, sizes from the smallest on the left. The table
+ * area is LTR – so a wide table scrolls from its parameter column – and the Hebrew cells inside it stay RTL.
  */
 export const WorkingTableGrid = ({
   view,
@@ -126,145 +128,149 @@ export const WorkingTableGrid = ({
   };
 
   return (
-    <div className="working-table-wrap">
-      <table ref={table} className="working-table">
-        <thead>
-          <tr>
-            <th scope="col">{t.parameterColumn}</th>
-            {infoColumns.map((c) => (
-              <th key={c.key} scope="col" className="info-column">
-                {c.header}
-              </th>
-            ))}
-            {view.sizes.map((s) => (
-              <th key={s.modelSizeId} scope="col" className={s.id === view.baseSizeId ? 'column--base' : undefined}>
-                <bdi dir="ltr">{s.label}</bdi>
-                {s.id === view.baseSizeId && <span className="visually-hidden"> ({t.baseColumn})</span>}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {view.parameters.map((p, row) => (
-            <tr key={p.id}>
-              <th scope="row">
-                {renderParameter ? (
-                  renderParameter(p)
-                ) : (
-                  <>
-                    <bdi dir="ltr" className="parameter-letter">
-                      {p.letter}
-                    </bdi>{' '}
-                    {p.name}
-                  </>
-                )}
+    <>
+      <div className="working-table-wrap" dir="ltr">
+        <table ref={table} className="working-table">
+          <thead>
+            <tr>
+              <th scope="col" dir="rtl">
+                {t.parameterColumn}
               </th>
               {infoColumns.map((c) => (
-                <td key={c.key} className="info-column">
-                  {c.cell(p.id)}
-                </td>
+                <th key={c.key} scope="col" className="info-column" dir="rtl">
+                  {c.header}
+                </th>
               ))}
-              {view.sizes.map((s, col) => {
-                const cell = cellOf(p.id, s.modelSizeId);
-                const label = fill(t.cellLabel, { letter: p.letter, size: s.label });
-                const base = s.id === view.baseSizeId ? 'column--base' : '';
-                if (!cell) {
-                  // Not editable, but focusable – the arrow keys pass through empty cells too.
+              {view.sizes.map((s) => (
+                <th key={s.modelSizeId} scope="col" className={s.id === view.baseSizeId ? 'column--base' : undefined}>
+                  <bdi dir="ltr">{s.label}</bdi>
+                  {s.id === view.baseSizeId && <span className="visually-hidden"> ({t.baseColumn})</span>}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {view.parameters.map((p, row) => (
+              <tr key={p.id}>
+                <th scope="row" dir="rtl">
+                  {renderParameter ? (
+                    renderParameter(p)
+                  ) : (
+                    <>
+                      <bdi dir="ltr" className="parameter-letter">
+                        {p.letter}
+                      </bdi>{' '}
+                      {p.name}
+                    </>
+                  )}
+                </th>
+                {infoColumns.map((c) => (
+                  <td key={c.key} className="info-column" dir="rtl">
+                    {c.cell(p.id)}
+                  </td>
+                ))}
+                {view.sizes.map((s, col) => {
+                  const cell = cellOf(p.id, s.modelSizeId);
+                  const label = fill(t.cellLabel, { letter: p.letter, size: s.label });
+                  const base = s.id === view.baseSizeId ? 'column--base' : '';
+                  if (!cell) {
+                    // Not editable, but focusable – the arrow keys pass through empty cells too.
+                    return (
+                      <td key={s.modelSizeId} className={`cell cell--empty ${base}`}>
+                        <span
+                          className="cell-button"
+                          role="button"
+                          aria-disabled="true"
+                          tabIndex={0}
+                          data-row={row}
+                          data-col={col}
+                          aria-label={`${label}: ${t.emptyCell}`}
+                          onFocus={() => onSelect?.(null)}
+                          onKeyDown={(e) => onKeyDown(e, row, col)}
+                        >
+                          –
+                        </span>
+                      </td>
+                    );
+                  }
+                  if (editing?.cellId === cell.id) {
+                    return (
+                      <td key={s.modelSizeId} className={`cell cell--editing ${base}`}>
+                        <input
+                          className="number-input"
+                          dir="ltr"
+                          inputMode="decimal"
+                          aria-label={label}
+                          aria-invalid={inputError ? true : undefined}
+                          autoFocus
+                          value={editing.text}
+                          disabled={busy}
+                          onChange={(e) => setEditing({ ...editing, text: e.target.value })}
+                          // Opened with the current value: select it, so typing replaces it. Opened by typing: caret at the end.
+                          onFocus={(e) => {
+                            const input = e.currentTarget;
+                            if (editing.typed) input.setSelectionRange(input.value.length, input.value.length);
+                            else input.select();
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') void save(cell, row, col, true);
+                            if (e.key === 'Escape') closeEditor(row, col, true);
+                          }}
+                          onBlur={() => void save(cell, row, col, false)}
+                        />
+                        {inputError && <span className="field-error">{inputError}</span>}
+                        {cell.isManuallyEdited && cell.computedValue !== null && (
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            disabled={busy}
+                            // Keep the input from losing focus first, which would close the editor.
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={async () => {
+                              if (await onRevert(cell)) closeEditor(row, col, true);
+                            }}
+                          >
+                            {t.revert}
+                          </button>
+                        )}
+                      </td>
+                    );
+                  }
+                  const computed = cell.computedValue === null ? null : fill(t.computedValue, { value: formatMeasurement(cell.computedValue) });
+                  const manual = cell.isManuallyEdited ? ` (${t.manualMark}${computed ? `, ${computed}` : ''})` : '';
+                  const mark = cell.correctionType ? ` – ${correctionTypeLabel(cell.correctionType)}${cell.correctionNote ? `: ${cell.correctionNote}` : ''}` : '';
+                  const tooltip = [cell.isManuallyEdited ? computed : null, cell.correctionNote].filter(Boolean).join(' · ');
+                  const classes = ['cell', base, cell.isManuallyEdited ? 'cell--manual' : '', cell.correctionType ? `cell--${cell.correctionType}` : ''];
                   return (
-                    <td key={s.modelSizeId} className={`cell cell--empty ${base}`}>
-                      <span
+                    <td key={s.modelSizeId} className={classes.filter(Boolean).join(' ')}>
+                      <button
+                        type="button"
                         className="cell-button"
-                        role="button"
-                        aria-disabled="true"
-                        tabIndex={0}
                         data-row={row}
                         data-col={col}
-                        aria-label={`${label}: ${t.emptyCell}`}
-                        onFocus={() => onSelect?.(null)}
-                        onKeyDown={(e) => onKeyDown(e, row, col)}
+                        aria-label={`${label}: ${formatMeasurement(cell.finalValue)}${manual}${mark}`}
+                        title={tooltip || undefined}
+                        onFocus={() => onSelect?.(cell)}
+                        onDoubleClick={() => startEdit(cell)}
+                        onKeyDown={(e) => onCellKeyDown(e, cell, row, col)}
                       >
-                        –
-                      </span>
+                        <bdi dir="ltr">{formatMeasurement(cell.finalValue)}</bdi>
+                        {cell.isManuallyEdited && (
+                          <span className="manual-mark" aria-hidden="true">
+                            ✎
+                          </span>
+                        )}
+                        {cell.correctionType && <CorrectionIcon type={cell.correctionType} />}
+                      </button>
                     </td>
                   );
-                }
-                if (editing?.cellId === cell.id) {
-                  return (
-                    <td key={s.modelSizeId} className={`cell cell--editing ${base}`}>
-                      <input
-                        className="number-input"
-                        dir="ltr"
-                        inputMode="decimal"
-                        aria-label={label}
-                        aria-invalid={inputError ? true : undefined}
-                        autoFocus
-                        value={editing.text}
-                        disabled={busy}
-                        onChange={(e) => setEditing({ ...editing, text: e.target.value })}
-                        // Opened with the current value: select it, so typing replaces it. Opened by typing: caret at the end.
-                        onFocus={(e) => {
-                          const input = e.currentTarget;
-                          if (editing.typed) input.setSelectionRange(input.value.length, input.value.length);
-                          else input.select();
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') void save(cell, row, col, true);
-                          if (e.key === 'Escape') closeEditor(row, col, true);
-                        }}
-                        onBlur={() => void save(cell, row, col, false)}
-                      />
-                      {inputError && <span className="field-error">{inputError}</span>}
-                      {cell.isManuallyEdited && cell.computedValue !== null && (
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          disabled={busy}
-                          // Keep the input from losing focus first, which would close the editor.
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={async () => {
-                            if (await onRevert(cell)) closeEditor(row, col, true);
-                          }}
-                        >
-                          {t.revert}
-                        </button>
-                      )}
-                    </td>
-                  );
-                }
-                const computed = cell.computedValue === null ? null : fill(t.computedValue, { value: formatMeasurement(cell.computedValue) });
-                const manual = cell.isManuallyEdited ? ` (${t.manualMark}${computed ? `, ${computed}` : ''})` : '';
-                const mark = cell.correctionType ? ` – ${correctionTypeLabel(cell.correctionType)}${cell.correctionNote ? `: ${cell.correctionNote}` : ''}` : '';
-                const tooltip = [cell.isManuallyEdited ? computed : null, cell.correctionNote].filter(Boolean).join(' · ');
-                const classes = ['cell', base, cell.isManuallyEdited ? 'cell--manual' : '', cell.correctionType ? `cell--${cell.correctionType}` : ''];
-                return (
-                  <td key={s.modelSizeId} className={classes.filter(Boolean).join(' ')}>
-                    <button
-                      type="button"
-                      className="cell-button"
-                      data-row={row}
-                      data-col={col}
-                      aria-label={`${label}: ${formatMeasurement(cell.finalValue)}${manual}${mark}`}
-                      title={tooltip || undefined}
-                      onFocus={() => onSelect?.(cell)}
-                      onDoubleClick={() => startEdit(cell)}
-                      onKeyDown={(e) => onCellKeyDown(e, cell, row, col)}
-                    >
-                      <bdi dir="ltr">{formatMeasurement(cell.finalValue)}</bdi>
-                      {cell.isManuallyEdited && (
-                        <span className="manual-mark" aria-hidden="true">
-                          ✎
-                        </span>
-                      )}
-                      {cell.correctionType && <CorrectionIcon type={cell.correctionType} />}
-                    </button>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="field-hint">{t.editHint}</p>
-    </div>
+    </>
   );
 };

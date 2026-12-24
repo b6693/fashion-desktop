@@ -6,16 +6,21 @@ import { correctionTypeLabel, fill } from '../labels';
 
 const t = he.workingTable;
 
-/** A version as a read-only table, in the working table's layout (docs/02-ui-spec.md §8.8): first size on the right. */
+/**
+ * A version as a read-only table, in the working table's layout (docs/02-ui-spec.md §8.8): like the export (D-11,
+ * 2026-12-24) – parameters on the left, sizes from the smallest on the left; the area is LTR, the Hebrew cells RTL.
+ */
 export const VersionGrid = ({ detail }: { detail: VersionDetail }) => {
   const byKey = new Map(detail.values.map((v) => [`${v.sourceModelParameterId}|${v.sizeId}`, v]));
   const baseSizeId = detail.version.baseSizeId;
   return (
-    <div className="working-table-wrap">
+    <div className="working-table-wrap" dir="ltr">
       <table className="working-table">
         <thead>
           <tr>
-            <th scope="col">{t.parameterColumn}</th>
+            <th scope="col" dir="rtl">
+              {t.parameterColumn}
+            </th>
             {detail.sizes.map((s) => (
               <th key={s.sizeId} scope="col" className={s.sizeId === baseSizeId ? 'column--base' : undefined}>
                 <bdi dir="ltr">{s.label}</bdi>
@@ -27,7 +32,7 @@ export const VersionGrid = ({ detail }: { detail: VersionDetail }) => {
         <tbody>
           {detail.parameters.map((p) => (
             <tr key={p.id}>
-              <th scope="row">
+              <th scope="row" dir="rtl">
                 <bdi dir="ltr" className="parameter-letter">
                   {p.letter}
                 </bdi>{' '}

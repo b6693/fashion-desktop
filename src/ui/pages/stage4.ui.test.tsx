@@ -117,14 +117,14 @@ describe('working table tab (docs/02 §8.7)', () => {
     expect(await screen.findByText(t.edited)).toBeInTheDocument();
   });
 
-  it('arrow keys move between cells; in RTL the left arrow goes to the next size', async () => {
+  it('arrow keys move between cells; like the export, the right arrow goes to the next size', async () => {
     open({ get: vi.fn(async () => ok(view(full()))) });
 
     const six = await screen.findByRole('button', { name: `${fill(t.cellLabel, { letter: 'A', size: '6' })}: 68` });
     six.focus();
-    await userEvent.keyboard('{ArrowLeft}');
+    await userEvent.keyboard('{ArrowRight}');
     expect(document.activeElement).toHaveAccessibleName(`${fill(t.cellLabel, { letter: 'A', size: '7' })}: 71`);
-    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
     expect(document.activeElement).toHaveAccessibleName(`${fill(t.cellLabel, { letter: 'A', size: '5' })}: 65`);
   });
 
@@ -138,7 +138,7 @@ describe('working table tab (docs/02 §8.7)', () => {
       await userEvent.keyboard('{Escape}');
 
       expect(document.activeElement).toHaveAccessibleName(name('7', '71'));
-      await userEvent.keyboard('{ArrowLeft}{ArrowRight}{ArrowRight}');
+      await userEvent.keyboard('{ArrowRight}{ArrowLeft}{ArrowLeft}');
       expect(document.activeElement).toHaveAccessibleName(name('6', '68'));
     });
 
@@ -151,7 +151,7 @@ describe('working table tab (docs/02 §8.7)', () => {
 
       expect(editCell).toHaveBeenCalledWith(cell(4).id, 72);
       expect(document.activeElement).toHaveAccessibleName(name('7', '71'));
-      await userEvent.keyboard('{ArrowLeft}');
+      await userEvent.keyboard('{ArrowRight}');
       expect(document.activeElement).toHaveAccessibleName(name('8', '74'));
     });
 
@@ -166,7 +166,7 @@ describe('working table tab (docs/02 §8.7)', () => {
       expect(editCell).toHaveBeenCalledWith(cell(4).id, 72);
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
       screen.getByRole('button', { name: name('6', '68') }).focus();
-      await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+      await userEvent.keyboard('{ArrowRight}{ArrowRight}');
       expect(document.activeElement).toHaveAccessibleName(name('8', '74'));
     });
 
@@ -211,9 +211,9 @@ describe('working table tab (docs/02 §8.7)', () => {
       open({ get: vi.fn(async () => ok(view(cells))) });
 
       (await screen.findByRole('button', { name: name('6', '68') })).focus();
-      await userEvent.keyboard('{ArrowLeft}');
+      await userEvent.keyboard('{ArrowRight}');
       expect(document.activeElement).toHaveAccessibleName(`${fill(t.cellLabel, { letter: 'A', size: '7' })}: ${t.emptyCell}`);
-      await userEvent.keyboard('{ArrowLeft}');
+      await userEvent.keyboard('{ArrowRight}');
       expect(document.activeElement).toHaveAccessibleName(name('8', '74'));
     });
   });

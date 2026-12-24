@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { GradingOverview, ParameterGrading, UseCases, WorkingTableView } from '../../application/UseCases';
+import type { GradingOverview, ParameterGrading, UseCases, VersionDetail, WorkingTableView } from '../../application/UseCases';
 import { transitionsOf, type SizeRef } from '../../domain/grading/rules';
 import type { ModelParameter } from '../../domain/parameters/ModelParameter';
 import type { WorkingTableCell } from '../../domain/workingTable/WorkingTableCell';
@@ -12,6 +12,7 @@ import type { Uuid } from '../../shared/ids';
 import { err, ok } from '../../shared/Result';
 import type { IsoDateTime } from '../../shared/time';
 import { fill } from '../features/labels';
+import { VersionGrid } from '../features/versions/VersionGrid';
 import { he } from '../i18n/he';
 import { mockUseCases, renderApp } from '../testing/renderApp';
 
@@ -19,6 +20,7 @@ import { mockUseCases, renderApp } from '../testing/renderApp';
 // 1. the working table shows each parameter's base value and grading rule on its row;
 // 2. the grading rule editor is a dialog at the top of the screen – no scrolling down;
 // 3. the base size tab changes letters, removes parameters with "✕" and adds them with "+".
+// Later: 4. every parameter edited in the working table; 5. ▲▼ order; 6. the tables in the export's direction (2026-12-24).
 
 const T = '2026-12-22T08:00:00.000Z' as IsoDateTime;
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}` as Uuid;
@@ -481,5 +483,56 @@ describe('5 – ▲▼ change the order of the parameters in the working table',
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(order()).toEqual(['A', 'B', 'C']);
+  });
+});
+
+describe('6 – the working table and the version table in the direction of the export (D-11, 2026-12-24)', () => {
+  const t = he.workingTable;
+  /** Parameters on the left, sizes from the smallest on the left: an LTR area, the Hebrew cells RTL. */
+  const expectExportDirection = (container: HTMLElement) => {
+    const wrap = container.querySelector<HTMLElement>('.working-table-wrap');
+    expect(wrap).toHaveAttribute('dir', 'ltr');
+    const headers = within(wrap as HTMLElement).getAllByRole('columnheader');
+    expect(headers[0]).toHaveTextContent(t.parameterColumn);
+    expect(headers[0]).toHaveAttribute('dir', 'rtl');
+    expect(headers.slice(-LABELS.length).map((h) => h.querySelector('bdi')?.textContent)).toEqual(LABELS);
+    for (const row of within(wrap as HTMLElement).getAllByRole('rowheader')) expect(row).toHaveAttribute('dir', 'rtl');
+  };
+
+  it('the working table: the first size on the left; the right arrow goes to the next size', async () => {
+    const { container } = openTable();
+    const name = (size: string, value: number) => `${fill(t.cellLabel, { letter: 'A', size })}: ${value}`;
+
+    (await screen.findByRole('button', { name: name('6', 53) })).focus();
+    expectExportDirection(container);
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toHaveAccessibleName(name('7', 54));
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(document.activeElement).toHaveAccessibleName(name('5', 52));
+  });
+
+  it('the version table: the same direction', () => {
+    const detail: VersionDetail = {
+      version: {
+        id: uuid(800),
+        modelId: model.id,
+        versionNumber: 1,
+        status: 'sent_for_sample',
+        notes: null,
+        baseSizeId: sizeId('6') as Uuid,
+        baseSizeLabel: '6',
+        modelNameSnapshot: 'שמלה',
+        createdAt: T,
+        updatedAt: T,
+        valueCount: 0,
+        correctionCount: 0,
+      },
+      sizes: sizes.map((s) => ({ sizeId: s.id, label: s.label })),
+      parameters: [{ id: A.id, letter: A.letter, name: A.name }],
+      values: [],
+    };
+    const { container } = render(<VersionGrid detail={detail} />);
+
+    expectExportDirection(container);
   });
 });
